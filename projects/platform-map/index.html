@@ -164,7 +164,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&amp;family=Exo+2:wght@300;400;600;700&amp;display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Crect%20width%3D%27100%27%20height%3D%27100%27%20fill%3D%27%230a0e1a%27%2F%3E%3Cpolygon%20points%3D%2750%2C14%2081%2C32%2081%2C68%2050%2C86%2019%2C68%2019%2C32%27%20fill%3D%27none%27%20stroke%3D%27%2300d4ff%27%20stroke-width%3D%275%27%2F%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%279%27%20fill%3D%27%2300ff96%27%2F%3E%3C%2Fsvg%3E">
   <link rel="stylesheet" href="/assets/site.css">
-  <script src="../../assets/live-dashboard.js" defer></script>
+
   <style>
     :root { --panel: #0b1625; --line: rgba(0,212,255,.24); --muted: #91a8bc; }
     .lead { max-width: 760px; font-size: 1.12rem; line-height: 1.72; color: #c9d8e6; }
@@ -241,7 +241,7 @@
       <nav class="topnav" aria-label="Primary navigation">
         <a href="/projects/" class="active" aria-current="page">Projects</a>
         <a href="/platform/">Platform</a>
-        <a href="/live/">Live</a>
+        <a href="/live/">Writeups</a>
         <a href="/about/">About</a>
         <span class="topnav-spacer"></span>
         <a href="https://github.com/billgernert" rel="me">GitHub</a>
@@ -253,10 +253,10 @@
 
     <header class="skill-head">
       <span class="badge" data-accent="green">Project story</span>
-      <h1>The platform map</h1>
+      <h1>The platform map</h1><p>The public topology feed has been retired. This page documents the design and lessons from building it.</p>
       <p class="lead">The platform map is an operations index for a K3s and Proxmox lab.</p>
-      <div class="bar-test"><strong>How it is built, in one paragraph</strong><p>A small Python service runs inside the K3s monitoring namespace and queries the Prometheus API for Kubernetes objects, virtual infrastructure, probes, pipelines, certificates, security services, backup, mail, and AI telemetry. It turns those metrics into one ownership graph. A second pod publishes a sanitized copy for the public site.</p></div>
-      <p class="evidence-note">Measured from the public feed at publish: <!--LIVE:MAP_COMPONENT_COUNT:START-->800<!--LIVE:MAP_COMPONENT_COUNT:END--> components.</p>
+      <div class="bar-test"><strong>How it is built, in one paragraph</strong><p>A small Python service runs inside the K3s monitoring namespace and queries the Prometheus API for Kubernetes objects, virtual infrastructure, probes, pipelines, certificates, security services, backup, mail, and AI telemetry. It turns those metrics into one ownership graph. A second pod formerly published a sanitized copy for the public site; that publisher is now stopped.</p></div>
+      <p class="evidence-note">Recorded before public-feed retirement: <!--LIVE:MAP_COMPONENT_COUNT:START-->600<!--LIVE:MAP_COMPONENT_COUNT:END--> components.</p>
       <h2>How to read it in thirty seconds</h2>
       <div class="three-things">
         <div><b>The center is the question</b><span>At the root, the question is “which operating area needs attention?” After a click, the center becomes that area or system.</span></div>
@@ -272,20 +272,16 @@
         <dl class="at-a-glance">
           <div><dt>Outcome</dt><dd>An interactive ownership map turns current platform signals into a drill-down from operating area to the component that needs attention.</dd></div>
           <div><dt>Operating scope</dt><dd>Dedicated builders read Prometheus for Kubernetes, virtual infrastructure, delivery, and shared services. A separate publisher sends a sanitized graph outward.</dd></div>
-          <div><dt>Evidence</dt><dd>The public feed supplies the current component total on this page. Fifteen-second collection, a 30-second edge cache, and a 120-second cutoff keep freshness explicit.</dd></div>
+          <div><dt>Evidence</dt><dd>The component total is a historical snapshot. The former public path used fifteen-second collection, a 30-second edge cache, and a 120-second cutoff.</dd></div>
           <div><dt>Primary lesson</dt><dd>The public graph is rebuilt from an allowlist and checked as one document before it replaces the previous accepted snapshot.</dd></div>
         </dl>
       </section>
 
       <section class="block" id="read-the-map">
         <p class="section-label live-panel-label">Platform map</p>
-        <p class="noc-badge interaction-cue" data-interaction-cue data-touch-text="Tap any node to drill into it. Tap again to open the next layer.">Click any node to drill into it. Click again to open the next layer.</p>
-        <div class="map-frame-center">
-          <figure class="map-frame">
-            <div class="map-frame-shell"><iframe class="map-embed-frame" data-map-frame src="/map/embed/" loading="lazy" title="Interactive live platform map"></iframe></div>
-          </figure>
-        </div>
-        <p class="map-caption">This is the interactive public map, not a screenshot. Select a node, follow the breadcrumb back, and watch the evidence strip change. If the embedded preview is unavailable, <a href="https://billgernert.com/map/">open the platform map directly</a>.</p>
+        <p>The public feed is retired; the architecture diagrams below explain the private map.</p>
+
+        <p class="map-caption">The diagrams and implementation notes preserve the design without publishing current workloads.</p>
       </section>
 
       <section class="block" id="how-it-works">
@@ -408,8 +404,8 @@
           <a href="/dead-man-monitoring/">Dead-man monitoring</a>
         </div>
         <div class="sitemap-group">
-          <span class="sitemap-label">Live and about</span>
-          <a href="/live/">Live</a>
+          <span class="sitemap-label">Writeups and about</span>
+          <a href="/live/">Writeups</a>
           <a href="/noc/">NOC</a>
           <a href="/about/">About Bill</a>
         </div>

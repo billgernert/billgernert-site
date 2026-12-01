@@ -15,7 +15,7 @@
 /projects/decommission /projects/decommission/ 301
 /projects/aiops-triage /projects/aiops-triage/ 301
 /projects/job-reporting /projects/job-reporting/ 301
-/projects/job-reporting/open/dashboard https://status.billgernert.com/public-dashboards/955bfc15d4dd49ccb0a20df7e68e6c68 302
+/projects/job-reporting/open/dashboard /noc/ 301
 /map /map/ 301
 /projects/platform-map /projects/platform-map/ 301
 /projects/automation-lab-map /projects/platform-map/ 301
@@ -30,7 +30,7 @@
 /capabilities/jenkins.html /projects/jenkins/ 301
 /capabilities/jenkins/ /projects/jenkins/ 301
 # Legacy compatibility endpoint; the NOC links through /noc/open/ai-usage.
-/fleet/open/usage https://status.billgernert.com/public-dashboards/20b91a8562b94bbeafea959117ea703d 302
+/fleet/open/usage /noc/ 301
 /fleet /projects/ 301
 /fleet/ /projects/ 301
 /fleet/* /projects/ 301
@@ -38,23 +38,24 @@
 /claude-code/ /projects/ 301
 /claude-code/* /projects/ 301
 
-# Public NOC drill-downs cross this site-owned redirect so Grafana performs a fresh document load
-# inside the existing iframe instead of reusing query results from the previous public dashboard.
-/noc/open/ai-usage https://status.billgernert.com/public-dashboards/20b91a8562b94bbeafea959117ea703d 302
-/noc/open/overview https://status.billgernert.com/public-dashboards/8ffc7b1093f14876901d5371b8861ba7 302
-/noc/open/infrastructure https://status.billgernert.com/public-dashboards/ebfc9c9489ce46b4ad1b515601a92c66 302
-/noc/open/kubernetes https://status.billgernert.com/public-dashboards/e1b338bf0d0d428882e10c4b24194126 302
-/noc/open/delivery https://status.billgernert.com/public-dashboards/95dabf6aa1884d4981c4a38ee9c7f910 302
-/noc/open/certificates-secrets https://status.billgernert.com/public-dashboards/f8c8dadad49f4b02a18a60a2e9e2af46 302
-/noc/open/backups https://status.billgernert.com/public-dashboards/d0c7ea6bc9124d2487774ef65d93d328 302
-/noc/open/core-services https://status.billgernert.com/public-dashboards/a6ebccc923204a76a8ac713b595f0b2f 302
-/noc/open/aiops-alerts https://status.billgernert.com/public-dashboards/25832766d83242fd95c6136c5d9fe83f 302
-/noc/open/mail https://status.billgernert.com/public-dashboards/e816c9f4610d45409a81d795219ee19b 302
-/noc/open/alerts https://status.billgernert.com/public-dashboards/6bb0747444d3425fa238a4627b928439 302
-/noc/open/web-consoles https://status.billgernert.com/public-dashboards/29cca28d8cf243f2b22d84d3bc51611b 302
+# Former live entry routes now resolve to static project explanations.
+/map/embed/ /map/ 301
+/projects/jenkins/activity/ /projects/jenkins/ 301
+/noc/open/ai-usage /noc/ 301
+/noc/open/overview /noc/ 301
+/noc/open/infrastructure /noc/ 301
+/noc/open/kubernetes /noc/ 301
+/noc/open/delivery /noc/ 301
+/noc/open/certificates-secrets /noc/ 301
+/noc/open/backups /noc/ 301
+/noc/open/core-services /noc/ 301
+/noc/open/aiops-alerts /noc/ 301
+/noc/open/mail /noc/ 301
+/noc/open/alerts /noc/ 301
+/noc/open/web-consoles /noc/ 301
 
-# The roadmap page embeds only the aggregate public roadmap dashboard.
-/roadmap/open/live https://status.billgernert.com/public-dashboards/10459ea138af4a3e86510f848f8be38b 302
+# Preserve the former roadmap dashboard link on the static site.
+/roadmap/open/live /roadmap/ 301
 
 # The retired trip planners now live in CityAmble. Every old planner route goes there;
 # /projects/trip-planners/ itself stays as the CityAmble project page.

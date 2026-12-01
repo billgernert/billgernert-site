@@ -18,5 +18,5 @@ jobs:
       - uses: actions/checkout@v4.1.7
       - name: Install the pinned Playwright client
         run: npm install --no-save --ignore-scripts playwright@1.55.0
-      - name: Check the health contract and rendered NOC frame
+      - name: Verify public endpoints remain retired
         run: node .github/scripts/check-public-noc-embed.mjs

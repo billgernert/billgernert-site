@@ -164,7 +164,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/site.css">
-  <script src="../../assets/live-dashboard.js" defer></script>
+
   <style>
     :root { --panel:rgba(14,21,34,.84); --line:rgba(0,212,255,.28); --muted:#aebbd0; --good:#00ff96; --warn:#ffd166; --bad:#ff5c7a; }
 
@@ -235,7 +235,7 @@
       <nav class="topnav" aria-label="Primary navigation">
         <a href="/projects/" class="active" aria-current="page">Projects</a>
         <a href="/platform/">Platform</a>
-        <a href="/live/">Live</a>
+        <a href="/live/">Writeups</a>
         <a href="/about/">About</a>
         <span class="topnav-spacer"></span>
         <a href="https://github.com/billgernert" rel="me">GitHub</a>
@@ -254,7 +254,7 @@
     <header class="skill-head">
       <span class="badge">Technical project walkthrough</span>
       <h1>How I turned the first hour of triage into one morning report</h1>
-      <p class="measured-line">Last run <!--LIVE:AIOPS_LAST_RUN_DATE:START-->2026-11-29<!--LIVE:AIOPS_LAST_RUN_DATE:END--> &middot; <!--LIVE:AIOPS_LAST_FINDINGS_COUNT:START-->16<!--LIVE:AIOPS_LAST_FINDINGS_COUNT:END--> findings &middot; <!--LIVE:AIOPS_LAST_ACTIONABLE_COUNT:START-->2<!--LIVE:AIOPS_LAST_ACTIONABLE_COUNT:END--> actionable &middot; <!--LIVE:AIOPS_LAST_NEEDS_INFO_COUNT:START-->12<!--LIVE:AIOPS_LAST_NEEDS_INFO_COUNT:END--> needs info &middot; <!--LIVE:AIOPS_LAST_KNOWN_NOISE_COUNT:START-->2<!--LIVE:AIOPS_LAST_KNOWN_NOISE_COUNT:END--> known noise</p>
+      <p class="measured-line">Recorded run <!--LIVE:AIOPS_LAST_RUN_DATE:START-->2026-08-24<!--LIVE:AIOPS_LAST_RUN_DATE:END--> &middot; <!--LIVE:AIOPS_LAST_FINDINGS_COUNT:START-->3<!--LIVE:AIOPS_LAST_FINDINGS_COUNT:END--> findings &middot; <!--LIVE:AIOPS_LAST_ACTIONABLE_COUNT:START-->1<!--LIVE:AIOPS_LAST_ACTIONABLE_COUNT:END--> actionable &middot; <!--LIVE:AIOPS_LAST_NEEDS_INFO_COUNT:START-->1<!--LIVE:AIOPS_LAST_NEEDS_INFO_COUNT:END--> needs info &middot; <!--LIVE:AIOPS_LAST_KNOWN_NOISE_COUNT:START-->1<!--LIVE:AIOPS_LAST_KNOWN_NOISE_COUNT:END--> known noise</p>
       <p class="descriptor lede">Before I start work, one read-only job checks alerting, monitoring, failed automation, and backups, then sends a report that separates work to do, questions to investigate, and noise already understood. The report names any source it could not read, keeps the evidence that produced each decision, and cannot make a change to the environment. The result is a short attention list instead of a morning spent opening consoles and reconstructing the same timeline by hand.</p>
       <p>AIOps is the use of software and machine-assisted analysis to reduce operational signals into decisions a person can review. In this project it means collecting evidence, applying repeatable rules, asking a language model to explain ambiguous cases, and stopping at a report.</p>
       <p class="source-note">Built from the current collectors, database migrations, deterministic correlation and disposition code, local-first classification path, Jenkins orchestration, production email template, public Grafana view, and the incident that proved a missing run needs its own alarm.</p>
@@ -267,7 +267,7 @@
         <dl class="at-a-glance">
           <div><dt>Outcome</dt><dd>One daily report separates actionable work, incomplete evidence, and known noise before the workday starts.</dd></div>
           <div><dt>Operating scope</dt><dd>The live job reads alerting, monitoring, CI, and backup evidence, stores its own history, uses bounded model analysis, and stops at a report.</dd></div>
-          <div><dt>Evidence</dt><dd>The site build fills in the latest run totals from live facts. The public dashboard shows remaining subscription usage; private per-source heartbeats show whether collection actually ran.</dd></div>
+          <div><dt>Evidence</dt><dd>This page retains dated run totals. Subscription usage and per-source heartbeats remain in private monitoring.</dd></div>
           <div><dt>Primary lesson</dt><dd>A quiet source and a collector that stopped are different states. Each collector records a heartbeat before an empty result can be treated as quiet.</dd></div>
         </dl>
       </section>
@@ -293,12 +293,7 @@
         <p>I now switch between ChatGPT and Claude subscriptions based on which eligible provider has the most usage remaining. Ollama still handles the first classification locally; hard cases can receive a second opinion through the subscription router. There is no metered API fallback.</p>
         <p>The router compares weekly usage remaining after setting aside each provider's reserve for interactive work. The five-hour allowance breaks a tie. Failed, stale, incomplete, or reserve-breaching usage observations make a provider ineligible.</p>
         <p class="live-note"><strong>How to read it:</strong> the gauges show weekly and five-hour usage remaining for each provider. The pace charts compare weekly allowance with the rate needed to last until reset. These are subscription percentages, not API costs, and they do not prove that a triage run completed.</p>
-        <div data-public-noc>
-          <p class="live-status" data-live-status aria-live="polite">Checking the live subscription-usage dashboard.</p>
-          <iframe class="live-frame" data-live-frame data-src="https://status.billgernert.com/public-dashboards/20b91a8562b94bbeafea959117ea703d" title="Live public ChatGPT and Claude subscription usage dashboard" loading="lazy" referrerpolicy="no-referrer" hidden></iframe>
-          <div class="live-fallback" data-live-fallback hidden><p>The live subscription-usage dashboard is unavailable. No cached usage is presented as current.</p></div>
-          <noscript><p>The live subscription-usage dashboard requires JavaScript.</p></noscript>
-        </div>
+
         <p>The public view contains aggregate provider usage. Finding text, prompts, host identities, and management links remain private.</p>
         <p>Run health is tracked separately. Each collector writes a private run heartbeat before it asks its source for findings. A current heartbeat with zero findings means the source was reached and the period was quiet. A missing or stale heartbeat means the evidence was never gathered. That distinction cannot be inferred from an empty chart.</p>
       </section>
@@ -434,8 +429,8 @@
           <a href="/dead-man-monitoring/">Dead-man monitoring</a>
         </div>
         <div class="sitemap-group">
-          <span class="sitemap-label">Live and about</span>
-          <a href="/live/">Live</a>
+          <span class="sitemap-label">Writeups and about</span>
+          <a href="/live/">Writeups</a>
           <a href="/noc/">NOC</a>
           <a href="/about/">About Bill</a>
         </div>

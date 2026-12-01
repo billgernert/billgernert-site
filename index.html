@@ -694,7 +694,7 @@
       html { scroll-behavior: auto; }
     }
   </style>
-  <script src="/assets/live-dashboard.js" defer></script>
+
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -710,7 +710,7 @@
       <nav class="topnav" aria-label="Primary navigation">
         <a href="/projects/">Projects</a>
         <a href="/platform/">Platform</a>
-        <a href="/live/">Live</a>
+        <a href="/live/">Writeups</a>
         <a href="/about/">About</a>
         <span class="topnav-spacer"></span>
         <a href="https://github.com/billgernert" rel="me">GitHub</a>
@@ -739,37 +739,21 @@
         <p class="eyebrow">Platform and infrastructure engineer · Denver, Colorado</p>
         <h1>I turn complex infrastructure and manual maintenance into secure, repeatable automation.</h1>
         <p class="hero-lede">My work draws on 15 years of Windows and Linux experience including critical application deployments, identity management, custom monitoring, and recovery operations.</p>
-        <p class="hero-copy">At Jefferson County, I reduced required after-hours system updates from hours to minutes. Through AutomationLab, I build and operate infrastructure with Ansible, Kubernetes, GitOps, and Terraform, connecting server provisioning, certificate renewal, credential rotation, and recovery testing. Explore live dashboards, project visualizations, and working code to see how it works.</p>
+        <p class="hero-copy">At Jefferson County, I reduced required after-hours system updates from hours to minutes. Through AutomationLab, I build and operate infrastructure with Ansible, Kubernetes, GitOps, and Terraform, connecting server provisioning, certificate renewal, credential rotation, and recovery testing. Explore project writeups, visualizations, and working code to see how it works.</p>
         <div class="actions"><a class="button primary" href="/projects/server-provisioning/">Server provisioning</a><a class="button" href="/projects/certificate-secret-renewal/">Certificate renewal</a></div>
       </header>
 
       <section class="section" id="live">
-        <div class="section-heading">
-          <p class="section-label">Live, two ways</p>
-          <h2>The platform is running right now. Here are two ways to look at it.</h2>
-          <p class="section-intro">The NOC is the operator's view. Every tile is one operational domain reduced to its worst current state. Click any tile and its own live dashboard opens. The platform map is the system's view. More than <!--LIVE:MAP_COMPONENT_COUNT:START-->800<!--LIVE:MAP_COMPONENT_COUNT:END--> components in one radial map you drill into node by node, colored by health, fed from the running lab. Both are the sanitized public projection: hostnames, addresses and admin links are removed before the data leaves the lab, and the NOC page explains exactly what that costs.</p>
-        </div>
-        <div class="live-two">
-          <div class="live-panel">
-            <p class="section-label live-panel-label">NOC</p>
-            <div class="noc-shot" data-public-noc>
-              <p class="noc-badge" data-live-badge aria-live="polite">Checking live state.</p>
-              <p class="live-status" data-live-status aria-live="polite">Checking the live NOC.</p>
-              <p class="noc-badge interaction-cue" data-interaction-cue data-touch-text="Tap any tile to drill into that domain's live dashboard.">Click any tile to drill into that domain's live dashboard.</p>
-              <iframe class="live-frame" data-live-frame data-dashboard-rows="28" data-src="https://status.billgernert.com/public-dashboards/8ffc7b1093f14876901d5371b8861ba7" title="Public NOC live status dashboard" referrerpolicy="no-referrer" hidden></iframe>
-              <div class="live-fallback" data-live-fallback hidden>The live board is temporarily unavailable. The public site remains independent of the lab.</div>
-            </div>
-          </div>
-          <div class="live-panel"><p class="section-label live-panel-label">Platform map</p><div class="map-embed"><p class="noc-badge interaction-cue" data-interaction-cue data-touch-text="Tap any node to drill into it. Tap again to open the next layer.">Click any node to drill into it. Click again to open the next layer.</p><div class="map-frame-shell"><iframe class="map-embed-frame" data-map-frame src="/map/embed/" loading="lazy" title="Interactive live platform map"></iframe></div></div></div>
-        </div>
-        <div class="actions"><a class="button" href="/noc/">Open the NOC</a><a class="button" href="/map/">Open the platform map</a></div>
+        <div class="section-heading"><p class="section-label">Engineering writeups</p><h2>How I build and operate the platform</h2><p class="section-intro">The project pages cover the architecture, automation, recovery tests, and lessons from operating AutomationLab.</p></div>
+        <div class="actions"><a class="button" href="/noc/">Monitoring design</a><a class="button" href="/projects/platform-map/">Platform map design</a></div>
       </section>
 
       <section class="section" id="recovery">
         <div class="section-heading"><p class="section-label">Backup and DR</p><h2>The backups are restored every week, by a pipeline, without a person.</h2></div>
         <div class="recovery-copy">
           <p>Every week the recovery pipeline restores critical VMs into an isolated test path, boots them, checks the application, and removes the test copy. In the measured Vault run on 2026-07-12 the VM was destroyed outright and restored from that night's snapshot in 97 seconds. A canary secret written minutes before the destroy survived, and credential fetches worked after the service returned.</p>
-          <p class="generated-line">Weekly restore check: last run <!--LIVE:RESTORE_LAST_RUN_DATE:START-->2026-11-29<!--LIVE:RESTORE_LAST_RUN_DATE:END--> · <!--LIVE:RESTORE_LAST_RUN_RESULT:START-->FAIL<!--LIVE:RESTORE_LAST_RUN_RESULT:END--> · <!--LIVE:RESTORE_LAST_RUN_SECONDS:START-->310<!--LIVE:RESTORE_LAST_RUN_SECONDS:END--> seconds</p>
+          <p>Measurements on this site are dated records of past runs, not live status.</p>
+          <p class="generated-line">Recorded restore check: run <!--LIVE:RESTORE_LAST_RUN_DATE:START-->2026-08-25<!--LIVE:RESTORE_LAST_RUN_DATE:END--> · <!--LIVE:RESTORE_LAST_RUN_RESULT:START-->PASS<!--LIVE:RESTORE_LAST_RUN_RESULT:END--> · <!--LIVE:RESTORE_LAST_RUN_SECONDS:START-->689<!--LIVE:RESTORE_LAST_RUN_SECONDS:END--> seconds</p>
           <p>The first implementation needed twelve reruns. Several checks could report success before they had verified the restored service. Those checks now test the service response and the canary value before the run is allowed to pass.</p>
           <div class="actions"><a class="button" href="/dr-restore-verify/">Read the recovery test</a><a class="button" href="/postmortems-index/">Read the postmortems</a></div>
         </div>
@@ -841,8 +825,8 @@
           <a href="/dead-man-monitoring/">Dead-man monitoring</a>
         </div>
         <div class="sitemap-group">
-          <span class="sitemap-label">Live and about</span>
-          <a href="/live/">Live</a>
+          <span class="sitemap-label">Writeups and about</span>
+          <a href="/live/">Writeups</a>
           <a href="/noc/">NOC</a>
           <a href="/about/">About Bill</a>
         </div>

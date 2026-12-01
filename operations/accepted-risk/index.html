@@ -202,7 +202,7 @@
       <nav class="topnav" aria-label="Primary navigation">
         <a href="/projects/">Projects</a>
         <a href="/platform/" class="active" aria-current="page">Platform</a>
-        <a href="/live/">Live</a>
+        <a href="/live/">Writeups</a>
         <a href="/about/">About</a>
         <span class="topnav-spacer"></span>
         <a href="https://github.com/billgernert" rel="me">GitHub</a>
@@ -390,8 +390,8 @@
           site never depends on the lab, so the page reporting the outage stays up through it.</p>
         <p class="risk-status">Accepted 2026-08-05 &#183; staging embed built 2026-08-21, live aggregate pending</p>
 
-        <h3 class="eyebrow">A curated public Grafana set bypasses sign-in</h3>
-        <p>The dedicated status hostname exposes the dashboards in the committed public manifest and
+        <h3 class="eyebrow">Retired: the public Grafana bypass</h3>
+        <p>The former dedicated status hostname exposed the dashboards in the committed public manifest and
           the document, data, health, and static asset routes they need without Cloudflare Access. The
           rest of Grafana stays behind Access. Public panels
           query fixed recording rules that remove source identity before Grafana reads the data; free-form
@@ -399,10 +399,10 @@
           labels remain unavailable. The route is rate-limited at the edge and restricted to embedding by
           this site. The catch-all Access application has one block-all policy and no SSO policy, which
           closes the login path on the public host.</p>
-        <p class="risk-status">Accepted 2026-08-21 &#183; public-host login path risk closed 2026-08-25 &#183; active only while the public route is enabled</p>
+        <p class="risk-status">Accepted 2026-08-21 &#183; public-host login path risk closed 2026-08-25 &#183; retired with the public monitoring routes</p>
 
-        <h3 class="eyebrow">The live views can die while the site stays healthy</h3>
-        <p>Anything live on this site depends on the lab, even though the pages do not. When the lab is
+        <h3 class="eyebrow">Retired: live views depended on the lab</h3>
+        <p>The former live views depended on the lab. The static site now uses dated records and has no public live-monitoring dependency. When the lab is
           unreachable, a live panel degrades to its last confirmed state with a timestamp on it, and a note
           says the site does not depend on the lab but this view does. Stale and labelled beats green and
           wrong. That rule governs monitoring across the whole platform, and this week's reviews found the
@@ -482,8 +482,8 @@
           <a href="/dead-man-monitoring/">Dead-man monitoring</a>
         </div>
         <div class="sitemap-group">
-          <span class="sitemap-label">Live and about</span>
-          <a href="/live/">Live</a>
+          <span class="sitemap-label">Writeups and about</span>
+          <a href="/live/">Writeups</a>
           <a href="/noc/">NOC</a>
           <a href="/about/">About Bill</a>
         </div>

@@ -164,7 +164,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/site.css">
-  <script src="../../assets/live-dashboard.js" defer></script>
+
   <style>
     .lede { max-width: 76ch; font-size: 1.17rem; }
     .skill-head { padding-top: 0; }
@@ -246,7 +246,7 @@
       <nav class="topnav" aria-label="Primary navigation">
         <a href="/projects/" class="active" aria-current="page">Projects</a>
         <a href="/platform/">Platform</a>
-        <a href="/live/">Live</a>
+        <a href="/live/">Writeups</a>
         <a href="/about/">About</a>
         <span class="topnav-spacer"></span>
         <a href="https://github.com/billgernert" rel="me">GitHub</a>
@@ -271,48 +271,18 @@
 <li><strong>OpenSSL and Prometheus verify the running service.</strong> Fresh TLS handshakes check the served certificate against the source. Behind Cloudflare, the pipeline checks the origin using the application hostname as SNI; public probes check the edge separately. Blackbox exporter, Prometheus alerts, and Grafana expose expiry, deployment drift, and missing coverage.</li>
 </ol>
 <p class="decision"><strong>The completion check:</strong> a successful Jenkins stage or Ansible file copy is not enough. The service has to load the replacement, and a new TLS connection has to prove it.</p>
-</section><section class="block" id="dashboard"><h2>Did Kubernetes, Ansible, and the appliance adapters deploy the same certificate?</h2><p>This Grafana table puts the wildcard source beside the certificates served by its consumers. If a destination still presents the previous certificate, I check the Jenkins distribution stage, Ansible handler, or appliance reload. Source issuance and consumer activation are separate checks.</p><p class="privacy-note">These panels expose expiry and lifecycle metadata with public labels. Certificate subjects, internal hostnames, secret values, and credential IDs are not shown.</p>
-<p class="links"><a href="https://billgernert.com/noc/open/certificates-secrets" target="_blank" rel="noreferrer">Open full dashboard &#8599;</a></p><div class="dashboard-wide"><figure class="dashboard-shell story-dashboard" data-public-noc>
-  <div class="dashboard-head"><h3>Wildcard certificate deployments</h3><a href="https://status.billgernert.com/public-dashboards/8c537dadb28dfb0c2c752958d701f08b" target="_blank" rel="noreferrer">Open this live panel &#8599;</a></div>
-  <div class="panel-status"><p class="noc-badge" data-live-badge aria-live="polite">Checking live state.</p><p class="live-status" data-live-status aria-live="polite">Checking the live dashboard before loading.</p></div>
-  <iframe class="dashboard-frame live-frame panel-frame-wildcard" data-live-frame data-src="https://status.billgernert.com/public-dashboards/8c537dadb28dfb0c2c752958d701f08b" title="Live wildcard certificate deployments panel" referrerpolicy="no-referrer" loading="lazy" hidden></iframe>
-  <div class="live-fallback" data-live-fallback hidden><p>The live panel is unavailable. Open the panel directly or try again when the dashboard service recovers.</p></div>
-  <noscript><p>JavaScript is required to check and embed the live dashboard. Use the panel link above to open Grafana directly.</p></noscript>
-</figure></div></section><section class="block" id="other-certificates"><h2>Mail, Vault, and Active Directory have their own renewal paths</h2><p>The shared wildcard is only one part of the inventory. Mail renews through its own Let’s Encrypt ACME client. Vault uses an internal CA with attended renewal. The directory services use the Windows certificate path. I keep those paths separate in Grafana so each certificate has a clear issuer, renewal process, and served expiry.</p><div class="dashboard-wide"><figure class="dashboard-shell story-dashboard" data-public-noc>
-  <div class="dashboard-head"><h3>Other managed certificates</h3><a href="https://status.billgernert.com/public-dashboards/047510291e396f689d5c92f9379faf04" target="_blank" rel="noreferrer">Open this live panel &#8599;</a></div>
-  <div class="panel-status"><p class="noc-badge" data-live-badge aria-live="polite">Checking live state.</p><p class="live-status" data-live-status aria-live="polite">Checking the live dashboard before loading.</p></div>
-  <iframe class="dashboard-frame live-frame panel-frame-portals" data-live-frame data-src="https://status.billgernert.com/public-dashboards/047510291e396f689d5c92f9379faf04" title="Live other managed certificates panel" referrerpolicy="no-referrer" loading="lazy" hidden></iframe>
-  <div class="live-fallback" data-live-fallback hidden><p>The live panel is unavailable. Open the panel directly or try again when the dashboard service recovers.</p></div>
-  <noscript><p>JavaScript is required to check and embed the live dashboard. Use the panel link above to open Grafana directly.</p></noscript>
-</figure></div></section><section class="block" id="expiry-monitoring"><h2>Prometheus shows whether the renewal reached the running services</h2><p>Blackbox exporter opens fresh TLS connections while cert-manager exports source expiry. Prometheus stores those measurements and evaluates alerts; Grafana shows the trend. A renewal produces an upward step. A served copy that keeps declining after the source renews needs investigation. Cloudflare edge and origin certificates are checked separately.</p><div class="dashboard-wide"><figure class="dashboard-shell story-dashboard" data-public-noc>
-  <div class="dashboard-head"><h3>Certificate days remaining</h3><a href="https://status.billgernert.com/public-dashboards/c085e2a61f4655c4f50c67bd63f5ab9d" target="_blank" rel="noreferrer">Open this live panel &#8599;</a></div>
-  <div class="panel-status"><p class="noc-badge" data-live-badge aria-live="polite">Checking live state.</p><p class="live-status" data-live-status aria-live="polite">Checking the live dashboard before loading.</p></div>
-  <iframe class="dashboard-frame live-frame panel-frame-trend" data-live-frame data-src="https://status.billgernert.com/public-dashboards/c085e2a61f4655c4f50c67bd63f5ab9d" title="Live certificate days remaining panel" referrerpolicy="no-referrer" loading="lazy" hidden></iframe>
-  <div class="live-fallback" data-live-fallback hidden><p>The live panel is unavailable. Open the panel directly or try again when the dashboard service recovers.</p></div>
-  <noscript><p>JavaScript is required to check and embed the live dashboard. Use the panel link above to open Grafana directly.</p></noscript>
-</figure></div></section>
+</section><section class="block" id="dashboard"><h2>Did Kubernetes, Ansible, and the appliance adapters deploy the same certificate?</h2><p>The private Grafana table puts the wildcard source beside the certificates served by its consumers. If a destination still presents the previous certificate, I check the Jenkins distribution stage, Ansible handler, or appliance reload. Source issuance and consumer activation are separate checks.</p><p class="privacy-note">The public panels are retired. The private monitoring still checks expiry, deployment drift, and lifecycle state.</p>
+<p class="links"><a href="/noc/">Read the monitoring writeup</a></p></section><section class="block" id="other-certificates"><h2>Mail, Vault, and Active Directory have their own renewal paths</h2><p>The shared wildcard is only one part of the inventory. Mail renews through its own Let’s Encrypt ACME client. Vault uses an internal CA with attended renewal. The directory services use the Windows certificate path. I keep those paths separate in Grafana so each certificate has a clear issuer, renewal process, and served expiry.</p></section><section class="block" id="expiry-monitoring"><h2>Prometheus shows whether the renewal reached the running services</h2><p>Blackbox exporter opens fresh TLS connections while cert-manager exports source expiry. Prometheus stores those measurements and evaluates alerts; Grafana shows the trend. A renewal produces an upward step. A served copy that keeps declining after the source renews needs investigation. Cloudflare edge and origin certificates are checked separately.</p></section>
 <section class="block" id="secrets-story"><h2>Secrets had the same problem: replacement was only the first step</h2>
 <p>Once certificate distribution worked, I applied the same pattern to <strong>Microsoft Entra client secrets, API tokens, and service credentials</strong>. Creating a new credential at the provider did not update the Kubernetes workload or Linux application that used it. I needed a controlled handoff from the provider to Vault to the consumer.</p>
 <h3>Jenkins coordinates rotation; Vault holds the lifecycle state</h3>
 <p>A <strong>Jenkins worker</strong> reads a reviewed registry entry that names the provider, Vault field, application, activation method, and validation checks. A scoped <strong>Vault AppRole</strong> gives that worker the access it needs. The provider creates a replacement, and a compare-and-set write updates the registered Vault field without overwriting another process’s changes.</p>
-<div class="dashboard-wide"><figure class="dashboard-shell story-dashboard" data-public-noc>
-  <div class="dashboard-head"><h3>Entra SSO applications</h3><a href="https://status.billgernert.com/public-dashboards/078da4f0fe53655e5a20dee5113de6d8" target="_blank" rel="noreferrer">Open this live panel &#8599;</a></div>
-  <div class="panel-status"><p class="noc-badge" data-live-badge aria-live="polite">Checking live state.</p><p class="live-status" data-live-status aria-live="polite">Checking the live dashboard before loading.</p></div>
-  <iframe class="dashboard-frame live-frame panel-frame-entra" data-live-frame data-src="https://status.billgernert.com/public-dashboards/078da4f0fe53655e5a20dee5113de6d8" title="Live Entra SSO applications panel" referrerpolicy="no-referrer" loading="lazy" hidden></iframe>
-  <div class="live-fallback" data-live-fallback hidden><p>The live panel is unavailable. Open the panel directly or try again when the dashboard service recovers.</p></div>
-  <noscript><p>JavaScript is required to check and embed the live dashboard. Use the panel link above to open Grafana directly.</p></noscript>
-</figure></div><h3>Kubernetes and application adapters activate the replacement</h3>
+<h3>Kubernetes and application adapters activate the replacement</h3>
 <p>For a <strong>Kubernetes</strong> consumer, the adapter updates one key in an existing Secret and rolls the owning <strong>Deployment or StatefulSet</strong>. A Linux adapter sends the value through standard input to a restricted SSH helper. Other applications read Vault at startup or use a provider API. Each path ends with workload health checks and a real login or API request.</p>
 <h3>Overlap gives me a recovery path</h3>
 <p>Proven paths rotate on a <strong>60-day cycle</strong> with a <strong>seven-day overlap</strong>. The previous credential remains available while the replacement is in use. The worker repeats its checks before retiring the exact predecessor. A failed check stops retirement and leaves the rotation pending.</p>
 <p><strong>Prometheus and Grafana</strong> expose active, overlap, pending, and overdue states from Entra and Vault metadata. Canary, attended, and product-managed paths remain explicitly labeled. A worker is automatic only after the complete activation, verification, and retirement sequence has passed.</p>
-</section><section class="block" id="rotation-dashboard"><h2>Grafana keeps active credentials, overlap, and exceptions visible</h2><p>The service-token panel shows the registered rotation process, consumer state, and next lifecycle action. An overlap row means the replacement is active and the predecessor remains available. Pending means a required stage still needs to pass. I use the row to find the responsible Jenkins worker and its validation logs.</p><div class="dashboard-wide"><figure class="dashboard-shell story-dashboard" data-public-noc>
-  <div class="dashboard-head"><h3>Service token lifecycle</h3><a href="https://status.billgernert.com/public-dashboards/3e51f90147d38efdf3d8fb076ffcd34b" target="_blank" rel="noreferrer">Open this live panel &#8599;</a></div>
-  <div class="panel-status"><p class="noc-badge" data-live-badge aria-live="polite">Checking live state.</p><p class="live-status" data-live-status aria-live="polite">Checking the live dashboard before loading.</p></div>
-  <iframe class="dashboard-frame live-frame panel-frame-tokens" data-live-frame data-src="https://status.billgernert.com/public-dashboards/3e51f90147d38efdf3d8fb076ffcd34b" title="Live service token lifecycle panel" referrerpolicy="no-referrer" loading="lazy" hidden></iframe>
-  <div class="live-fallback" data-live-fallback hidden><p>The live panel is unavailable. Open the panel directly or try again when the dashboard service recovers.</p></div>
-  <noscript><p>JavaScript is required to check and embed the live dashboard. Use the panel link above to open Grafana directly.</p></noscript>
-</figure></div></section><section class="block" id="engineering-notes"><h2>Implementation details and failure cases</h2>
+</section><section class="block" id="rotation-dashboard"><h2>Grafana keeps active credentials, overlap, and exceptions visible</h2><p>The service-token panel shows the registered rotation process, consumer state, and next lifecycle action. An overlap row means the replacement is active and the predecessor remains available. Pending means a required stage still needs to pass. I use the row to find the responsible Jenkins worker and its validation logs.</p></section><section class="block" id="engineering-notes"><h2>Implementation details and failure cases</h2>
 <details class="technical-details"><summary>Outcome, operating scope, and evidence</summary><section class="block" id="glance">
         <h2>At a glance</h2>
         <dl class="at-a-glance">
@@ -496,8 +466,8 @@
           <a href="/dead-man-monitoring/">Dead-man monitoring</a>
         </div>
         <div class="sitemap-group">
-          <span class="sitemap-label">Live and about</span>
-          <a href="/live/">Live</a>
+          <span class="sitemap-label">Writeups and about</span>
+          <a href="/live/">Writeups</a>
           <a href="/noc/">NOC</a>
           <a href="/about/">About Bill</a>
         </div>

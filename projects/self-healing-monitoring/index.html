@@ -164,7 +164,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/site.css">
-  <script src="../../assets/live-dashboard.js" defer></script>
+
   <style>
     body{margin:0;background:#08111f;color:#dce9f5;font:18px/1.58 "Exo 2",sans-serif}.page{max-width:1100px;margin:auto;padding:28px}.note,.box,.diagram,.failure{border:1px solid #24445f;border-radius:10px;background:#0b1728;padding:22px}.badge{font:12px "Share Tech Mono";letter-spacing:.13em;text-transform:uppercase;color:#00ff96}h1{font-size:58px;line-height:1.02;margin:.3em 0}h2{font-size:34px;margin-top:2.2em}h3{font-size:23px}.lead{font-size:23px;color:#b7c9d8}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.cards div{border:1px solid #24445f;border-radius:8px;padding:18px;background:#0b1728}.cards b{display:block;color:#fff;margin-bottom:8px}.sequence{list-style:none;padding:0;counter-reset:step}.sequence li{position:relative;padding:0 0 28px 64px;counter-increment:step}.sequence li:before{content:counter(step);position:absolute;left:0;top:0;width:36px;height:36px;border:1px solid #00d4ff;border-radius:50%;display:grid;place-items:center;color:#00d4ff;font:700 16px "Share Tech Mono"}.sequence li:not(:last-child):after{content:"";position:absolute;left:18px;top:38px;bottom:0;border-left:1px solid #24445f}.sequence strong{color:#fff}.table-wrap{overflow:auto;border:1px solid #24445f;border-radius:9px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:14px;border-bottom:1px solid #24445f;vertical-align:top}th{color:#00d4ff;font:12px "Share Tech Mono";text-transform:uppercase;letter-spacing:.08em}.diagram{padding:18px;margin:22px 0}.diagram svg{display:block;width:100%;height:auto}.diagram figcaption{font:13px "Share Tech Mono";color:#91a8bc;margin-top:12px}.wire{stroke:#00ff96;stroke-width:3;fill:none}.branch{stroke:#ffb84d;stroke-width:3;fill:none}.node{fill:#10233a;stroke:#2e5879;stroke-width:2}.hot{fill:#08243a;stroke:#00d4ff;stroke-width:2}.warn{fill:#2a2111;stroke:#ffb84d;stroke-width:2}.t{fill:#e8f3ff;font:600 17px "Exo 2"}.s{fill:#91a8bc;font:12px "Share Tech Mono"}.edge{fill:#91a8bc;font:12px "Share Tech Mono"}.footer{margin-top:60px;border-top:1px solid #24445f;padding-top:20px;color:#91a8bc}.token{border:1px dashed #00d4ff;padding:2px 7px;color:#00d4ff;font:14px "Share Tech Mono"}a{color:#00d4ff}@media(max-width:760px){.cards{grid-template-columns:1fr}h1{font-size:42px}}
         .diagram img { display:block; width:100%; height:auto; }
@@ -187,7 +187,7 @@
       <nav class="topnav" aria-label="Primary navigation">
         <a href="/projects/" class="active" aria-current="page">Projects</a>
         <a href="/platform/">Platform</a>
-        <a href="/live/">Live</a>
+        <a href="/live/">Writeups</a>
         <a href="/about/">About</a>
         <span class="topnav-spacer"></span>
         <a href="https://github.com/billgernert" rel="me">GitHub</a>
@@ -221,14 +221,7 @@
       <section class="block"><h2>How it runs now</h2><div class="table-wrap"><table><thead><tr><th>When</th><th>What runs</th><th>What the result proves</th></tr></thead><tbody><tr><td>Weekly</td><td>Jenkins detects unhealthy hosts, classifies the failures, and archives the proposed plan.</td><td>A successful detection proves the evidence was read and the plan was produced. It does not prove a host changed.</td></tr><tr><td>At the approval gate</td><td>The operator receives the complete plan and may approve or leave it report-only.</td><td>No approval means every host-level stage was skipped.</td></tr><tr><td>After approval</td><td>Narrow Zabbix-side corrections run, followed by the generated Linux and Windows Ansible inventories.</td><td>The outcome records applied or dispatched work. It does not yet claim post-repair health.</td></tr><tr><td>For the allowlisted service</td><td>Zabbix may request one stateless restart when the problem is not maintenance-suppressed, with a hard two-attempt cap.</td><td>The action cannot become arbitrary remote execution or an unbounded restart loop.</td></tr><tr><td>Continuously</td><td>Zabbix observes the fleet and PostgreSQL retains the self-heal outcome record.</td><td>The system can explain what it saw and attempted while keeping verification distinct from dispatch.</td></tr></tbody></table></div></section>
       <section class="block"><h2>What broke</h2><div class="failure"><h3>An expected timeout looked like a failed repair</h3><p>By 2026-08-09, three consecutive weekly runs had detected normally, emailed their plans, and then ended as aborted when nobody approved within 30 minutes. No host had been changed, but the red build history made a safe report-only outcome look like a broken pipeline, and the reported drift went unread for three weeks.</p><h3>The correction</h3><p>The gate now catches the timeout and leaves the run successful with healing skipped. The report remains archived and emailed. Only a real detection or remediation error turns the job red.</p><h3>The lesson kept in the design</h3><p>Safety and status semantics are separate controls. The timeout already prevented an unapproved change. Jenkins also needed to describe that safe stop truthfully so operators could distinguish no approval from no report.</p></div></section>
       <section class="block"><h2>What I would do differently</h2><p>I would separate detection and remediation into two linked runs. Detection could finish immediately with an immutable plan artifact, while approval would start a second job against that exact plan. That would keep the weekly health signal short, make approval age explicit, and avoid using a 30-minute waiting build to represent work that may never be authorized.</p></section>
-      <section class="block" id="live" data-public-noc>
-        <h2>Live alerting evidence</h2>
-        <p>This public dashboard shows evaluator health, firing severity, silences, notification delivery, and latency. Alert names, hosts, incident text, recipients, and management links stay private. The project story explains remediation; this view shows whether the alerting path itself is working now.</p>
-        <p class="live-status" data-live-status aria-live="polite">Checking the live alerting dashboard.</p>
-        <iframe class="live-frame" data-live-frame data-src="https://status.billgernert.com/public-dashboards/6bb0747444d3425fa238a4627b928439" title="Public alerting dashboard" referrerpolicy="no-referrer" hidden></iframe>
-        <div class="live-fallback" data-live-fallback hidden><p>The live alerting dashboard is unavailable. No cached alert count is presented as current.</p></div>
-        <noscript><p>The live alerting dashboard requires JavaScript.</p></noscript>
-      </section>
+      <section class="block" id="live"><h2>Monitoring</h2><p>The public live dashboard has been retired. The project writeup remains available.</p></section>
     </div>
     </main>
 
@@ -257,8 +250,8 @@
           <a href="/dead-man-monitoring/">Dead-man monitoring</a>
         </div>
         <div class="sitemap-group">
-          <span class="sitemap-label">Live and about</span>
-          <a href="/live/">Live</a>
+          <span class="sitemap-label">Writeups and about</span>
+          <a href="/live/">Writeups</a>
           <a href="/noc/">NOC</a>
           <a href="/about/">About Bill</a>
         </div>

@@ -165,7 +165,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/site.css">
   <link rel="stylesheet" href="/assets/engineering-pages.css">
-  <script src="../assets/live-dashboard.js" defer></script>
+
   <!-- BEGIN generated: canonical (generate-site-pages.py) -->
   <link rel="canonical" href="https://billgernert.com/everything-as-code/">
   <!-- END generated: canonical -->
@@ -184,7 +184,7 @@
       <nav class="topnav" aria-label="Primary navigation">
         <a href="/projects/">Projects</a>
         <a href="/platform/" class="active" aria-current="page">Platform</a>
-        <a href="/live/">Live</a>
+        <a href="/live/">Writeups</a>
         <a href="/about/">About</a>
         <span class="topnav-spacer"></span>
         <a href="https://github.com/billgernert" rel="me">GitHub</a>
@@ -265,7 +265,7 @@
 
       <section class="block">
         <h2>The seed file is the source of truth</h2>
-        <p><!--LIVE:JENKINS_JOB_COUNT:START-->75<!--LIVE:JENKINS_JOB_COUNT:END--> jobs are declared in one place, a seed definition that lists each job with its parameters and
+        <p><!--LIVE:JENKINS_JOB_COUNT:START-->50<!--LIVE:JENKINS_JOB_COUNT:END--> jobs are declared in one place, a seed definition that lists each job with its parameters and
           its schedule. A small tool reads that file and creates or updates the real jobs to match. If you want
           a new job you add it to the file and let the tool build it. You do not build it by hand and then try
           to remember to write it down. The important part is that the parameters and the trigger are declared
@@ -314,20 +314,7 @@
           before it runs.</p>
       </section>
 
-      <section class="block" id="live" data-public-noc>
-        <h2>Live delivery-pipeline evidence</h2>
-        <p>This public dashboard shows whether the pipeline estate is reporting, the latest result
-          under descriptive job names, completed-build activity, and duration. Build numbers, console
-          output, users, parameters, repository links, and Jenkins management URLs stay private.</p>
-        <p class="live-status" data-live-status aria-live="polite">Checking the live delivery dashboard.</p>
-        <iframe class="live-frame" data-live-frame
-          data-src="https://status.billgernert.com/public-dashboards/95dabf6aa1884d4981c4a38ee9c7f910"
-          title="Public delivery pipelines dashboard" referrerpolicy="no-referrer" hidden></iframe>
-        <div class="live-fallback" data-live-fallback hidden>
-          <p>The live delivery dashboard is unavailable. No cached build result is presented as current.</p>
-        </div>
-        <noscript><p>The live delivery dashboard requires JavaScript.</p></noscript>
-      </section>
+      <section class="block" id="live"><h2>Monitoring</h2><p>The public live dashboard has been retired. The project writeup remains available.</p></section>
 
       <section class="block" id="running">
         <h2>How it runs now</h2>
@@ -378,8 +365,8 @@
           <a href="/dead-man-monitoring/">Dead-man monitoring</a>
         </div>
         <div class="sitemap-group">
-          <span class="sitemap-label">Live and about</span>
-          <a href="/live/">Live</a>
+          <span class="sitemap-label">Writeups and about</span>
+          <a href="/live/">Writeups</a>
           <a href="/noc/">NOC</a>
           <a href="/about/">About Bill</a>
         </div>

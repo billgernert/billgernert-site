@@ -140,12 +140,12 @@
   <!-- END generated: motion -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadmap - Bill Gernert</title>
-  <meta name="description" content="How the AutomationLab roadmap turns tracked work into a scrubbed live dashboard and a dated fallback, while keeping planning prose human-written and current facts generated.">
+  <meta name="description" content="How the AutomationLab roadmap turns tracked work into a dated static summary, with planning prose kept separate from generated facts.">
   <!-- BEGIN generated: share-metadata (generate-site-pages.py) -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="AutomationLab">
   <meta property="og:title" content="Roadmap - Bill Gernert">
-  <meta property="og:description" content="How the AutomationLab roadmap turns tracked work into a scrubbed live dashboard and a dated fallback, while keeping planning prose human-written and current facts generated.">
+  <meta property="og:description" content="How the AutomationLab roadmap turns tracked work into a dated static summary, with planning prose kept separate from generated facts.">
   <meta property="og:url" content="https://billgernert.com/roadmap/">
   <meta property="og:image" content="https://billgernert.com/assets/automationlab-share-card.png">
   <meta property="og:image:width" content="1200">
@@ -153,7 +153,7 @@
   <meta property="og:image:alt" content="AutomationLab platform engineering">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Roadmap - Bill Gernert">
-  <meta name="twitter:description" content="How the AutomationLab roadmap turns tracked work into a scrubbed live dashboard and a dated fallback, while keeping planning prose human-written and current facts generated.">
+  <meta name="twitter:description" content="How the AutomationLab roadmap turns tracked work into a dated static summary, with planning prose kept separate from generated facts.">
   <meta name="twitter:image" content="https://billgernert.com/assets/automationlab-share-card.png">
   <meta name="twitter:image:alt" content="AutomationLab platform engineering">
   <!-- END generated: share-metadata -->
@@ -165,7 +165,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/site.css">
   <link rel="stylesheet" href="/assets/engineering-pages.css">
-  <script src="../assets/live-dashboard.js" defer></script>
+
   <!-- BEGIN generated: canonical (generate-site-pages.py) -->
   <link rel="canonical" href="https://billgernert.com/roadmap/">
   <!-- END generated: canonical -->
@@ -184,7 +184,7 @@
       <nav class="topnav" aria-label="Primary navigation">
         <a href="/projects/">Projects</a>
         <a href="/platform/" class="active" aria-current="page">Platform</a>
-        <a href="/live/">Live</a>
+        <a href="/live/">Writeups</a>
         <a href="/about/">About</a>
         <span class="topnav-spacer"></span>
         <a href="https://github.com/billgernert" rel="me">GitHub</a>
@@ -211,7 +211,7 @@
 <span class="section-nav-number" aria-hidden="true"></span>
           <span class="section-nav-title">Dashboard</span>
           <span class="section-nav-arrow" aria-hidden="true">&#8595;</span>
-          <span class="section-nav-detail">Read the current public status board</span>
+          <span class="section-nav-detail">Read the dashboard retirement notice</span>
         </a>
         <a class="section-nav-card" href="#path">
 <span class="section-nav-number" aria-hidden="true"></span>
@@ -247,22 +247,7 @@
     </nav>
 
     <div class="skill-body">
-      <section class="block" id="dashboard" data-public-noc>
-        <h2>The live dashboard answers whether the plan is moving</h2>
-        <p>The first row is the quick read: total tracked work, completed work, and the overall completion percentage. The dashboard then carries progress by tier, issue themes, learning mix, and recently delivered outcomes. Together, those panels show whether the foundations and current operational work are moving, what kind of work is consuming the plan, and which recognizable engineering results changed most recently.</p>
-        <div class="dashboard-shell">
-          <div class="dashboard-head"><p>Live roadmap dashboard</p><p class="live-status" data-live-status aria-live="polite">Checking the live view.</p></div>
-          <iframe class="dashboard-frame" data-live-frame data-src="https://status.billgernert.com/public-dashboards/10459ea138af4a3e86510f848f8be38b" title="Public AutomationLab roadmap dashboard" referrerpolicy="no-referrer" hidden></iframe>
-          <div class="live-fallback" data-live-fallback><p>The live view is unavailable. The generated delivery snapshot below remains readable and carries its own as-of date.</p></div>
-          <noscript><p>The live view needs JavaScript. The generated delivery snapshot below remains readable.</p></noscript>
-        </div>
-        <div class="read-grid">
-          <div class="read-card"><span class="question">Is work closing?</span><h3>Total and completed work</h3><p>Use these together. A growing total with a growing completed count can be healthy; a percentage alone hides that the plan also changed.</p></div>
-          <div class="read-card"><span class="question">Where is effort landing?</span><h3>Progress by tier</h3><p>Now, Next, and Later are dependency groups, not promised dates. The panels show whether the base is stable before more advanced work is pulled forward.</p></div>
-          <div class="read-card"><span class="question">What kind of work is it?</span><h3>Themes and learning</h3><p>These group items into engineering concerns so a long backlog can be read as investments rather than a pile of tickets.</p></div>
-          <div class="read-card"><span class="question">What changed recently?</span><h3>Delivered outcomes</h3><p>Only completed items with a reviewed public sentence appear. No description means the item affects counts but contributes no public text.</p></div>
-        </div>
-      </section>
+      <section class="block" id="dashboard"><h2>Monitoring</h2><p>The public live dashboard has been retired. The project writeup remains available.</p></section>
 
       <section class="block" id="path">
         <h2>How private work becomes a public roadmap</h2>
@@ -285,7 +270,7 @@
 
       <section class="block" id="snapshot">
         <h2>The fallback is generated from the same tracked work</h2>
-        <p class="descriptor"><!--LIVE:BACKLOG_OPEN_COUNT:START-->262<!--LIVE:BACKLOG_OPEN_COUNT:END--> open items &middot; <!--LIVE:BACKLOG_COMPLETED_COUNT:START-->315<!--LIVE:BACKLOG_COMPLETED_COUNT:END--> completed</p>
+        <p class="descriptor"><!--LIVE:BACKLOG_OPEN_COUNT:START-->235<!--LIVE:BACKLOG_OPEN_COUNT:END--> open items &middot; <!--LIVE:BACKLOG_COMPLETED_COUNT:START-->242<!--LIVE:BACKLOG_COMPLETED_COUNT:END--> completed</p>
         <div class="evidence">
           <!-- ROADMAP:AUTO:START - generated from docs/backlog at sync time by scripts/gen-roadmap-data.py; edits between these markers are overwritten. The block below is a valid, publishable hand-written fallback. -->
           <p class="descriptor">Delivery snapshot, generated from the backlog - as of 2026-09-08.</p>
@@ -318,7 +303,7 @@
           <tr><td>When a change merges</td><td>The site sync detects backlog or site changes and regenerates the staged roadmap before publication.</td><td>The completing merge can update the public facts without a second page edit.</td></tr>
           <tr><td>Before publication</td><td>The generator validates its markers and eligible fields, then the site scrub examines the complete staged output.</td><td>A parse error, missing marker, or rejected private string stops publication.</td></tr>
           <tr><td>While the live view is healthy</td><td>Grafana reads reduced roadmap metrics and renders progress, tier, theme, learning, and recent-delivery panels.</td><td>The reader can explore current state without receiving the private issue source.</td></tr>
-          <tr><td>When the iframe is unavailable</td><td>The page leaves the live frame hidden and displays the generated snapshot.</td><td>The roadmap remains useful, and the snapshot date makes its age visible.</td></tr>
+          <tr><td>After public dashboard retirement</td><td>The public frame is retired; the page retains its generated snapshot.</td><td>The roadmap remains useful, and the snapshot date makes its age visible.</td></tr>
           <tr><td>On the daily assurance check</td><td>The freshness checker compares page dates, delivered work, and optionally a previous data hash.</td><td>A false fresh stamp is reported instead of being accepted as current evidence.</td></tr>
         </tbody></table></div>
       </section>
@@ -381,8 +366,8 @@
           <a href="/dead-man-monitoring/">Dead-man monitoring</a>
         </div>
         <div class="sitemap-group">
-          <span class="sitemap-label">Live and about</span>
-          <a href="/live/">Live</a>
+          <span class="sitemap-label">Writeups and about</span>
+          <a href="/live/">Writeups</a>
           <a href="/noc/">NOC</a>
           <a href="/about/">About Bill</a>
         </div>

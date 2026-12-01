@@ -165,7 +165,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/site.css">
   <link rel="stylesheet" href="platform.css?v=platform-foundations-2">
-  <script src="../assets/live-dashboard.js" defer></script>
+
   <!-- BEGIN generated: canonical (generate-site-pages.py) -->
   <link rel="canonical" href="https://billgernert.com/platform/">
   <!-- END generated: canonical -->
@@ -184,7 +184,7 @@
       <nav class="topnav" aria-label="Primary navigation">
         <a href="/projects/">Projects</a>
         <a href="/platform/" class="active" aria-current="page">Platform</a>
-        <a href="/live/">Live</a>
+        <a href="/live/">Writeups</a>
         <a href="/about/">About</a>
         <span class="topnav-spacer"></span>
         <a href="https://github.com/billgernert" rel="me">GitHub</a>
@@ -292,21 +292,7 @@
 <div class="lab-expanded">
 <p>Zabbix and Prometheus collect signals, and Grafana brings them together. Host repairs normally wait for approval; one scoped service restart has a two-attempt cap. The repair engine does not yet verify health after dispatch.</p><a href="/live/">View the live platform →</a>
 </div>
-<section class="block" id="live-infrastructure" data-public-noc>
-        <h2>Live infrastructure evidence</h2>
-        <p>This public dashboard shows node availability, guest state, per-node CPU and memory,
-          storage use, and recovery-test state under stable descriptive aliases. Hypervisor names,
-          numeric guest IDs, addresses, exporter labels, and management URLs are removed before the
-          dashboard can query the data.</p>
-        <p class="live-status" data-live-status aria-live="polite">Checking the live infrastructure dashboard.</p>
-        <iframe class="live-frame" data-live-frame
-          data-src="https://status.billgernert.com/public-dashboards/ebfc9c9489ce46b4ad1b515601a92c66"
-          title="Public infrastructure dashboard" referrerpolicy="no-referrer" hidden></iframe>
-        <div class="live-fallback" data-live-fallback hidden>
-          <p>The live infrastructure dashboard is unavailable. No cached node or guest state is presented as current.</p>
-        </div>
-        <noscript><p>The live infrastructure dashboard requires JavaScript.</p></noscript>
-      </section>
+<section class="block" id="live-infrastructure"><h2>Monitoring</h2><p>The public live dashboard has been retired. The project writeup remains available.</p></section>
 </details>
 <div class="lab-summary">Signals, dashboards as code, and scoped repairs.</div>
 </div>
@@ -412,8 +398,8 @@
           <a href="/dead-man-monitoring/">Dead-man monitoring</a>
         </div>
         <div class="sitemap-group">
-          <span class="sitemap-label">Live and about</span>
-          <a href="/live/">Live</a>
+          <span class="sitemap-label">Writeups and about</span>
+          <a href="/live/">Writeups</a>
           <a href="/noc/">NOC</a>
           <a href="/about/">About Bill</a>
         </div>

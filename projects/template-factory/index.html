@@ -188,7 +188,7 @@
       <nav class="topnav" aria-label="Primary navigation">
         <a href="/projects/" class="active" aria-current="page">Projects</a>
         <a href="/platform/">Platform</a>
-        <a href="/live/">Live</a>
+        <a href="/live/">Writeups</a>
         <a href="/about/">About</a>
         <span class="topnav-spacer"></span>
         <a href="https://github.com/billgernert" rel="me">GitHub</a>
@@ -220,7 +220,7 @@
 </section>
 <section class="block" id="availability">
   <h2>A slow build does not hold up provisioning</h2>
-  <p><strong>Last successful build: <!--LIVE:TEMPLATE_LAST_SUCCESS_DATE:START-->November 24, 2026<!--LIVE:TEMPLATE_LAST_SUCCESS_DATE:END--> · about <!--LIVE:TEMPLATE_LAST_SUCCESS_MINUTES:START-->156<!--LIVE:TEMPLATE_LAST_SUCCESS_MINUTES:END--> minutes.</strong> That is time spent preparing the next image. A request for a new server can still clone the current verified template while that work runs.</p>
+  <p><strong>Recorded successful build: <!--LIVE:TEMPLATE_LAST_SUCCESS_DATE:START-->September 1, 2026<!--LIVE:TEMPLATE_LAST_SUCCESS_DATE:END--> · about <!--LIVE:TEMPLATE_LAST_SUCCESS_MINUTES:START-->70<!--LIVE:TEMPLATE_LAST_SUCCESS_MINUTES:END--> minutes.</strong> That is time spent preparing the next image. A request for a new server can still clone the current verified template while that work runs.</p>
   <p>The separation comes from <strong>template tags</strong>. Provisioning asks for a role such as <code>os-2025</code> instead of a fixed VM ID. That tag stays on the current template while its replacement is built in the inactive slot.</p>
   <div class="decision"><strong>There is always a verified template available during a rebuild.</strong> The candidate receives the live tag only after verification. The previous image is then marked as the fallback. If the build fails, the live tag stays where it was and provisioning continues from the same image.</div>
   <figure class="architecture"><div class="diagram-scroll" tabindex="0" role="region" aria-label="Template promotion diagram"><img src="img/template-factory-promotion.svg" alt="Current and candidate templates coexist. The live tag moves to the candidate after verification, and the previous image remains a fallback." width="1060" height="330" loading="lazy"></div><figcaption>Build in the inactive slot. Verify the replacement. Move the tag. Keep the previous image for recovery.</figcaption></figure>
@@ -281,8 +281,8 @@
           <a href="/dead-man-monitoring/">Dead-man monitoring</a>
         </div>
         <div class="sitemap-group">
-          <span class="sitemap-label">Live and about</span>
-          <a href="/live/">Live</a>
+          <span class="sitemap-label">Writeups and about</span>
+          <a href="/live/">Writeups</a>
           <a href="/noc/">NOC</a>
           <a href="/about/">About Bill</a>
         </div>

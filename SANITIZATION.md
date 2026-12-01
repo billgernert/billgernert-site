@@ -32,7 +32,7 @@ page deleted in the private repo is deleted here.
 | `projects/` | the pipeline stories |
 | `platform/` | the subsystem writeups |
 | `diagram/` | the lab architecture (a public rendition; the internal diagram is never published) |
-| `map/` | the live public topology atlas and its same-origin renderer assets |
+| `map/` | the retired public map entry points and cache-clearing script |
 | `writeups/` | long-form writeups (adopted into the gate 2026-07-15; was hand-committed) |
 | `operations/` | the operations section; its first page is the accepted risk register |
 | `noc/` | the NOC/Grafana showcase page; it currently carries five committed PNG captures under `noc/img/` |
@@ -69,7 +69,11 @@ and a person is the entire reason they are safe.
 Everything in class B must be checked against "Never publish here" below **by reading it**, before it
 is committed. There is no second net.
 
-## Jenkins activity feed
+## Retired live feeds
+
+The public NOC dashboards, topology feed, and Jenkins activity feed are retired. No new live workload or job inventory may be published. Static project explanations remain.
+
+### Historical Jenkins activity contract
 
 The Jenkins console publishes the actual job names, display names, view membership and registered
 agent names requested by the owner. Descriptions come from Jenkins as plain text, with private
@@ -116,7 +120,7 @@ internal string long, and a public leak is irreversible.
   credential ids, connection strings, `.env` files.
 - **Internal network detail** - internal hostnames and service subdomains, the internal AD domain
   name, IP addresses, subnet/VLAN layout, VM ids, tunnel connector ids, and Access application names
-  or policies. The live topology feed is the one reviewed exception for display names: product,
+  or policies. The retired topology feed previously had an exception for display names: product,
   platform, host, VM, namespace, workload, service, and pipeline names are preserved because they are
   the map's vocabulary. The projector removes address suffixes and rebuilds every other field through
   its public allowlist before the publisher can send it.
