@@ -162,7 +162,7 @@ export const JOB_CATALOG = Object.freeze({
     "description": "Checks in for the backup digest so a missing report can be detected independently of the report itself.",
     "why": "A missing backup email can mean the reporting job failed. An independent heartbeat lets monitoring detect silence as well as a reported backup failure.",
     "workers": [
-      "jobsearch"
+      "automation"
     ]
   },
   "Restore verification": {
@@ -1001,18 +1001,7 @@ export const JOB_CATALOG = Object.freeze({
     "cron": "H 6 * * *",
     "why": "I want a morning view of operational issues and missing signals, so I can decide what needs attention without reading each collector independently.",
     "workers": [
-      "jobsearch"
-    ]
-  },
-  "Jobsearch application restore": {
-    "title": "[DR] Jobsearch Application Restore",
-    "description": "Restores the latest job-search database backup into a temporary PostgreSQL instance, checks its schema and data, and removes the temporary instance. This tests recovery without replacing the production database.",
-    "schedule": "Mondays during 05:00 to 05:59 in the Jenkins controller time zone. Jenkins chooses a stable minute (H).",
-    "scheduleSource": "Declared in the job definition. Exact live timer settings have not been independently verified.",
-    "cron": "H 5 * * 1",
-    "why": "Database backups need an application-level recovery check. Restoring into a temporary instance tests whether the data and schema can be used without replacing production.",
-    "workers": [
-      "jobsearch"
+      "automation"
     ]
   },
   "CIS compliance score": {
@@ -1035,50 +1024,6 @@ export const JOB_CATALOG = Object.freeze({
     "why": "Internal applications can accidentally expose content before sign-in. I check a defined set of anonymous entry points and keep the resulting report private.",
     "workers": [
       "provisioner"
-    ]
-  },
-  "Collect job postings": {
-    "title": "[Jobsearch] Collect",
-    "description": "Collects job postings from configured job boards and email alerts, retrieves posting details, and records new listings. Checks source activity and identifies reposts.",
-    "schedule": "Daily during 06:00 to 06:59 in the Jenkins controller time zone. Jenkins chooses a stable minute (H).",
-    "scheduleSource": "Declared in the job definition. Exact live timer settings have not been independently verified.",
-    "cron": "H 6 * * *",
-    "why": "Postings arrive through several boards and email sources. I collect them into one store so later scoring and review do not depend on manually copying each listing.",
-    "workers": [
-      "jobsearch"
-    ]
-  },
-  "Back up application databases": {
-    "title": "[Jobsearch] DB Backup",
-    "description": "Dumps the job-search and automated-recovery databases, compresses the backups, and copies them to backup storage. Removes expired backups and reports failures.",
-    "schedule": "Daily during 02:00 to 02:59 in the Jenkins controller time zone. Jenkins chooses a stable minute (H).",
-    "scheduleSource": "Declared in the job definition. Exact live timer settings have not been independently verified.",
-    "cron": "H 2 * * *",
-    "why": "The application databases contain accumulated records and recovery history. Their backup needs its own retention and failure reporting, separate from whether the apps are running.",
-    "workers": [
-      "jobsearch"
-    ]
-  },
-  "Jobsearch digest": {
-    "title": "[Jobsearch] Digest",
-    "description": "Emails a digest of matching job postings and mailbox items that need review. A preview option renders the digest without sending mail.",
-    "schedule": "Daily during 13:00 to 13:59 in the Jenkins controller time zone. Jenkins chooses a stable minute (H).",
-    "scheduleSource": "Declared in the job definition. Exact live timer settings have not been independently verified.",
-    "cron": "H 13 * * *",
-    "why": "I use a digest to review relevant postings together and notice mailbox items that still need filing. Preview mode lets me inspect the email before sending.",
-    "workers": [
-      "jobsearch"
-    ]
-  },
-  "Enrich job postings": {
-    "title": "[Jobsearch] Enrich",
-    "description": "Extracts skills and relevance with Ollama, parses salary and deadline details, and uses quota-routed agents to score postings and research companies. Updates the stored records for later review.",
-    "schedule": "Daily during 07:00 to 07:59 in the Jenkins controller time zone. Jenkins chooses a stable minute (H).",
-    "scheduleSource": "Declared in the job definition. Exact live timer settings have not been independently verified.",
-    "cron": "H 7 * * *",
-    "why": "Collected listings need structure before they are useful for review. Extraction and scoring help me compare skills, pay, deadlines and relevance across sources.",
-    "workers": [
-      "jobsearch"
     ]
   },
   "Import Greenbone findings": {
@@ -1132,7 +1077,7 @@ export const JOB_CATALOG = Object.freeze({
     "scheduleSource": "Declared in the job definition. Exact live timer settings have not been independently verified.",
     "why": "Some incidents need an explanation beyond rule-based classification. I run this optional narrative step when I want an agent-assisted account to review.",
     "workers": [
-      "jobsearch"
+      "automation"
     ]
   },
   "Public website scan": {

@@ -9,13 +9,13 @@ export const WORKER_PROFILES = Object.freeze({
     purpose: 'I build this Debian-based image with the infrastructure tools already installed. The same worker can create a VM, configure its operating system and update service records without installing the toolchain for every build.',
     lifecycle: 'Jenkins requests the provisioner pod template for the build. The configured image is pinned by digest; job-specific pod definitions can also use that image.'
   },
-  jobsearch: {
+  automation: {
     title: 'Custom Python application image',
-    image: 'jobsearch-agent',
+    image: 'automation-agent',
     environment: 'Kubernetes pod',
     tools: 'Python, PostgreSQL client and server tools, Git, Vault CLI, document-rendering tools, and headless agent CLIs.',
     purpose: 'I extend the Jenkins inbound-agent image with the dependencies used by collection, scoring, digest and database-recovery jobs. Python handles the application scripts; the database and document tools support their specific stages.',
-    lifecycle: 'Jenkins requests the jobsearch pod template. Each build gets a workspace in the worker environment.'
+    lifecycle: 'Jenkins requests the automation pod template. Each build gets a workspace in the worker environment.'
   },
   packer: {
     title: 'Custom template-building image',

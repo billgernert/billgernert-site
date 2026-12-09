@@ -2,7 +2,6 @@ export const CENSORED = "SENSORED for security";
 export const PUBLIC_NAMES = Object.freeze([
   "AWS Access Key Rotation",
   "Automated recovery",
-  "Back up application databases",
   "Backup digest",
   "Backup heartbeat",
   "Backup metrics",
@@ -13,14 +12,12 @@ export const PUBLIC_NAMES = Object.freeze([
   "Cloudflare Access Entra SSO Credential Rotation",
   "Cloudflare Credential Rotation",
   "Collect Wazuh coverage",
-  "Collect job postings",
   "Configuration drift check",
   "Container image scan",
   "Decommission Linux",
   "Decommission Windows",
   "Deprovision User",
   "Dispatch pull request checks",
-  "Enrich job postings",
   "Enroll Windows Wazuh agents",
   "Entra Credential Exporter Rotation",
   "Entra Service Credential Rotation",
@@ -34,8 +31,6 @@ export const PUBLIC_NAMES = Object.freeze([
   "Jenkins API Token Rotation",
   "Jenkins Vault AppRole SecretID Rotation",
   "Jenkins notifyCommit Token Rotation",
-  "Jobsearch application restore",
-  "Jobsearch digest",
   "Kubernetes Entra SSO Credential Rotation",
   "LiteLLM Virtual Key Rotation",
   "Monitoring maintenance",
@@ -68,7 +63,7 @@ export const PUBLIC_NAMES = Object.freeze([
   "Zabbix API Token Rotation",
   "Zabbix Agent PSK Rotation"
 ]);
-export const PUBLIC_VIEWS = Object.freeze(["All","AIOps","Assurance","CI","DR","IAM","Jobsearch","Monitoring","Operations","Ops","PKI","Platform","Publish","Security","VM","Private"]);
+export const PUBLIC_VIEWS = Object.freeze(["All","AIOps","Assurance","CI","DR","IAM","Monitoring","Operations","Ops","PKI","Platform","Publish","Security","VM","Private"]);
 export const MAX_AGE_MS = 120000;
 const fields = ["id","name","running","queued","disabled","running_since_ms","last_result","last_finished_ms","last_duration_ms","last_success_ms","last_failure_ms","health_score","views","last_completed_number","last_success_number","last_failure_number"];
 const results = new Set(["SUCCESS","FAILURE","UNSTABLE","ABORTED","NOT_BUILT"]);

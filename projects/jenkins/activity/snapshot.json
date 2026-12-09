@@ -188,191 +188,6 @@
       ]
     },
     {
-      "id": "job-043cda4fd5ef3e58abe2ca46e69637c2",
-      "name": "jobsearch-collect",
-      "running": 0,
-      "queued": false,
-      "disabled": false,
-      "running_since_ms": null,
-      "last_result": "FAILURE",
-      "last_finished_ms": 1792675185179,
-      "last_duration_ms": 2264412,
-      "last_success_ms": 1790427936524,
-      "last_failure_ms": 1792675185179,
-      "health_score": 0,
-      "last_completed_number": 122,
-      "last_success_number": 96,
-      "last_failure_number": 122,
-      "views": [
-        "Jobsearch"
-      ],
-      "display_name": "[Jobsearch] Collect",
-      "catalog_name": "Collect job postings",
-      "description": "[Jobsearch] Collect\n\nDaily discovery step of the Job Search Intelligence Platform (backlog 44). Polls each\nwatchlist company's public ATS boards + aggregators and pulls two mailboxes -\n[private detail] and the item-71 boards box (LinkedIn/Indeed alert emails,\nparsed as multi-posting digests) - files one markdown posting per new job under\njobsearch/postings/YYYY-MM/, resolves full descriptions (including the tiered\nEnrich alerts stage), upserts found rows (dedup by url_hash),\nand commits the new files to main. Ollama/Claude scoring is a separate job\n(jobsearch-enrich).\n\nSchedule: Daily, ~06:00 (cron('H 6 * * *')). Agent: jobsearch. On standardPipeline, notifyOn: 'failure'.\n\nWhat it does\n\nStage | What it does, and why\n\nMigrate DB | jobsearch-db-migrate.py applies pending schema migrations first (nothing else does), so a fresh DB does not fail with relation \"postings\" does not exist. Idempotent via schema_migrations; --dry-run lists pending (verifying 001 postings + 002 resume_hash/llm_spend) before applying. Every collect self-heals the schema.\n\nGreenhouse | jobsearch-collect-greenhouse.py polls every watchlist.yml company with a Greenhouse board (no API key), upserts postings, and writes a markdown file per posting. Filing keys on file presence, not just new rows: any known posting whose .md is missing is re-filed from the live body and its extraction is reset (self-heals a run that upserted then died before commit). Reported as new/refiled/seen; --refile forces a full re-file. A single board's HTTP error is skipped, not fatal. Thin wrapper over the shared jobsearch_collect core + ATS registry.\n\nLever / Ashby | jobsearch-collect-lever.py / -ashby.py: same core, for the public Lever (api.lever.co) and Ashby ([private detail], isListed only) APIs; source = lever/ashby, boards from the lever:/ashby: watchlist keys, ~1s/board courtesy sleep. New files are committed by the shared commit stage. No-op until slugs are populated.\n\nAdzuna | jobsearch-collect-adzuna.py: aggregator keyword search (source=adzuna), terms + Denver where from the adzuna: block in watchlist.yml, company read per result. Creds (app_id/app_key) from Vault [private detail] logs one line and no-ops if the secret is absent. ~1s between terms.\n\nHN Who is hiring | jobsearch-collect-hn.py: aggregator (source=hn). Newest whoishiring \"Who is hiring?\" thread via the Firebase API; parses top-level comments (first line Company | Role | Location), files only remote-friendly ones; url = HN comment permalink (stable dedup). Best-effort parse of free text.\n\nBuiltIn Colorado | jobsearch-collect-builtin.py: HTML-scraped aggregator (source=builtin), standalone (BuiltIn has no JSON ATS API) but reusing the shared url_hash/file_posting primitives. Cookie-free GET of [private detail]/jobs with a browser UA; terms from the builtin: watchlist block, paginated (per_page 25) to a page/request cap. Cards parsed by stable data-id anchors via a scoped regex (no bs4/lxml in the image). Fragile by nature, so rate-limited and fail-soft: ~2s between every request, 403/429/5xx and any layout change are soft (skip-and-continue, no-op with a clear log), so a site change never breaks collect. Death detection falls to URL liveness, not board-diff.\n\nMailbox | jobsearch-ingest-mailbox.py pulls two boxes: jobs@ (generic forwards, source=mailbox) and the item-71 boards box ([private detail], via linkedin@/indeed@). Mail from a [private detail]/[private detail] sender is routed through the allowlist alert parser -> MANY postings per email (source=linkedin_alert/indeed_alert, canonical URLs, cross-source dedup + \"also seen on\" sightings). Board sender with no cards -> Failed (raw kept); non-board mail -> generic path, so jobs@ is unchanged. The boards box fail-softs until Phase 0 provisions it. Unparseable generic mail is filed as Unknown (mailbox).\n\nFetch bodies | jobsearch-fetch-bodies.py: list-only sources (BuiltIn) file a stub body (no description on the search page), which scores low and would be prefiltered out of Claude scoring. For stub-bodied postings from a source with a registered detail-page extractor, GETs postings.url, extracts the description (BuiltIn: [private detail] JobPosting JSON-LD), rewrites the posting body and resets extraction so enrich/scoring see real text. Runs before commit (enrich is DB-only) so the real body is committed. Considerate + fail-soft: courtesy sleep, browser UA, 403/404/timeout leave the body as-is. Source-agnostic registry.\n\nEnrich alerts | jobsearch-enrich-alerts.py ([private detail]): resolves the full JD for alert postings, tier by tier - Tier 1 ATS (follow the redirect chain; if it lands on greenhouse/lever/ashby, fetch via the existing collector API paths - the Indeed rc/clk path), Tier 2 LinkedIn guest page (unauthenticated, rate-limited <=1/8s and <=60/run, authwall-aware), Tier 3 snippet. On a full JD it rewrites the body, sets description_confidence=full, fills canonical_url, and resets extraction. Runs before commit (like Fetch bodies) and in H6 so the JD precedes the H7 Ollama extraction. Non-goal: never fetches [private detail] job pages. Per-job cache (alert_enrichment, migration 016); no-op until alert postings exist.\n\nCommit new postings | gitCommitPush commits exactly the posting files just written (enumerated via git status) to main as jenkins-bot, with [skip ci] so it does not re-trigger. Postings are a record, not a proposal, so they bypass PR review like host manifests.\n\nCheck liveness | jobsearch-check-liveness.py death detection: closes postings no longer live (never deletes), recording closed_at/close_reason. Greenhouse/Lever/Ashby via board-diff (one fetch per board, same ATS registry as the collectors; a failed fetch never mass-closes); mailbox/other via rate-limited URL liveness (404/410 or redirect-to-careers-home only; 403/429/5xx treated as live). Closed postings drop out of the dashboard's current-opportunity views.\n\nDetect reposts | jobsearch-detect-reposts.py links a posting to the prior closed posting it reposts (repost_of): same company, near-identical title (normalized or rapidfuzz >= 90), reappeared after the closure. Feeds the dashboard \"repeat offenders\" table and the high-fit table's repost flag. Idempotent; a genuine backfill can look like a repost, so it is a signal not a verdict.\n\nWatchlist\n\nThe companies polled are jobsearch/watchlist.yml. Adding or retiring a company (or\nits Greenhouse token) is a YAML edit only, no job change. Companies with board: null\nare not collected here; they arrive via the mailbox or a Phase 2 collector.\n\nPrereqs: Vault secrets [private detail] [private detail] and (for item-71 alert ingest, once Phase 0 is done) [private detail] the bot token [private detail] the jobsearch-agent image published to the Gitea registry; and jobsearch/postings/** on the jenkins-bot branch-protection push allowlist on main (same allowlist as host_vars/**), else the commit push is rejected. Item-71 alert ingest + the Enrich alerts stage are a no-op until Phase 0 provisions the boards mailbox - see docs/pipelines/jobsearch-collect.md.\n\nSource: jobsearch/Jenkinsfile-collect (built on standardPipeline + gitCommitPush) | Runbook: docs/pipelines/jobsearch-collect.md | Managed in git - edit the file, not this box.",
-      "builds": [
-        {
-          "number": 122,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1792672920767,
-          "duration_ms": 2264412,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 121,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1792586520771,
-          "duration_ms": 2250362,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 120,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1792500120766,
-          "duration_ms": 2252004,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 119,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1792413720767,
-          "duration_ms": 2308818,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 118,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1792327320766,
-          "duration_ms": 2243850,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 117,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1792240920767,
-          "duration_ms": 2250847,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 116,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1792154520767,
-          "duration_ms": 2303257,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 115,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1792068120767,
-          "duration_ms": 2244338,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 114,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1791981720766,
-          "duration_ms": 2269063,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 113,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1791895320767,
-          "duration_ms": 2264460,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 112,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1791808920767,
-          "duration_ms": 2298932,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 111,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1791722520766,
-          "duration_ms": 2246678,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 110,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1791636120767,
-          "duration_ms": 2231301,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 109,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1791549720767,
-          "duration_ms": 2311978,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 108,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1791463320767,
-          "duration_ms": 2230992,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 107,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1791376920767,
-          "duration_ms": 2248619,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 106,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1791290520771,
-          "duration_ms": 2257121,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 105,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1791204120767,
-          "duration_ms": 2128830,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 104,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1791117720767,
-          "duration_ms": 2566277,
-          "estimated_duration_ms": 1415426
-        },
-        {
-          "number": 103,
-          "building": false,
-          "result": "FAILURE",
-          "timestamp_ms": 1791031320767,
-          "duration_ms": 2107767,
-          "estimated_duration_ms": 1415426
-        }
-      ]
-    },
-    {
       "id": "job-0db227474beab3f60bc3e18c6b52f49f",
       "name": "cityamble-app-emulator-check",
       "running": 0,
@@ -586,7 +401,7 @@
       ],
       "display_name": "[Security] Estate Windows KB scan",
       "catalog_name": "Windows update scan",
-      "description": "Estate Windows KB scan (weekly)\n\nReport-only Windows patch-state visibility: which Security/Critical\nKBs are missing on each Windows host. Runs ansible.windows.win_updates in\nstate: searched (search only, never install) across the fleet over the existing AD/WinRM path,\nthen emails a by-severity report. Remediation stays with the Tier-3 patch pipeline. [private detail] (Leg 2).\nRunbook: docs/pipelines/estate-kb-scan.md.\n\nStage | What it does\n\nScan the Windows fleet for missing KBs | Render management-enabled HostManifests and resolve the complete estate_windows fleet (domain_controllers + windows_managed) → estate-scan/playbooks/estate-windows-kb-scan.yml searches each host for missing updates and writes a per-host result (WinRM, shared DC or per-host member-server Vault password) → estate-scan/scripts/estate_kb_scan.py classifies by category (Critical / Security / Other), aggregates per host + fleet, renders JSON + Markdown + the backup-digest-style HTML email → lands run coverage in security_scan_runs → archive + email. Existing agents retain their proved HTTP/5985 inventory settings; new managed members use HTTPS/5986. KB titles are untrusted data: escaped for the report, no execution path.\n\nSchedule H 5 * * 1 (weekly, Monday). The emailed report is the success signal. Report-only: nothing is downloaded or installed. Fail-closed: a host the scan cannot reach is reported UNKNOWN (never patched-by-omission) and marks the build UNSTABLE; the report is still emailed. Severity is category-derived (Critical/Security Updates), not CVSS - the signal Windows Update itself provides.\n\nSource: jenkins/Jenkinsfile-estate-kb-scan | Managed in git - edit the file, not this box.",
+      "description": "Estate Windows KB scan (weekly)\n\nReport-only Windows patch-state visibility: which Security/Critical\nKBs are missing on each Windows host. Runs ansible.windows.win_updates in\nstate: searched (search only, never install) across the fleet over the existing AD/WinRM path,\nthen emails a by-severity report. Remediation stays with the Tier-3 patch pipeline. [private detail] (Leg 2).\nRunbook: docs/pipelines/estate-kb-scan.md.\n\nStage | What it does\n\nScan the Windows fleet for missing KBs | Render management-enabled HostManifests and resolve the complete estate_windows fleet (domain_controllers + windows_managed) \u00e2\u2020\u2019 estate-scan/playbooks/estate-windows-kb-scan.yml searches each host for missing updates and writes a per-host result (WinRM, shared DC or per-host member-server Vault password) \u00e2\u2020\u2019 estate-scan/scripts/estate_kb_scan.py classifies by category (Critical / Security / Other), aggregates per host + fleet, renders JSON + Markdown + the backup-digest-style HTML email \u00e2\u2020\u2019 lands run coverage in security_scan_runs \u00e2\u2020\u2019 archive + email. Existing agents retain their proved HTTP/5985 inventory settings; new managed members use HTTPS/5986. KB titles are untrusted data: escaped for the report, no execution path.\n\nSchedule H 5 * * 1 (weekly, Monday). The emailed report is the success signal. Report-only: nothing is downloaded or installed. Fail-closed: a host the scan cannot reach is reported UNKNOWN (never patched-by-omission) and marks the build UNSTABLE; the report is still emailed. Severity is category-derived (Critical/Security Updates), not CVSS - the signal Windows Update itself provides.\n\nSource: jenkins/Jenkinsfile-estate-kb-scan | Managed in git - edit the file, not this box.",
       "builds": [
         {
           "number": 11,
@@ -656,191 +471,6 @@
       ]
     },
     {
-      "id": "job-2644acb77b61f6bbe195d8f8486c351c",
-      "name": "jobsearch-enrich",
-      "running": 0,
-      "queued": false,
-      "disabled": false,
-      "running_since_ms": null,
-      "last_result": "SUCCESS",
-      "last_finished_ms": 1792676596332,
-      "last_duration_ms": 75565,
-      "last_success_ms": 1792676596332,
-      "last_failure_ms": null,
-      "health_score": 100,
-      "last_completed_number": 126,
-      "last_success_number": 126,
-      "last_failure_number": null,
-      "views": [
-        "Jobsearch"
-      ],
-      "display_name": "[Jobsearch] Enrich",
-      "catalog_name": "Enrich job postings",
-      "description": "[Jobsearch] Enrich\n\nDaily enrichment step of the Job Search Intelligence Platform (backlog 44). Local Ollama\nextracts skills and a 0-10 relevance pre-score for each new posting, then Claude scores the\nrelevant, unscored postings against the master resume behind a fail-closed monthly credit\ngate. DB-only; no git commit. A green build with 0 scored is normal (empty backlog,\nOllama down, or budget reached) - not a failure.\n\nSchedule: Daily, ~07:00 (cron('H 7 * * *')), after collect. Agent: jobsearch. On standardPipeline, notifyOn: 'failure'.\n\nWhat it does\n\nStage | What it does, and why\n\nMigrate DB | jobsearch-db-migrate.py applies pending schema migrations before the stages below use them (idempotent; a no-op when up to date). Enrich runs this too - not just collect - because the Ghost sweep needs the Phase 3 lifecycle schema (migration 008); running migrate here makes enrich self-sufficient and orders it before the sweep, so a migrate-ordering race cannot crash the build.\n\nExtract (Ollama) | jobsearch-extract-skills.py drains the extraction backlog against local Ollama (qwen2.5:7b), storing skills + a 0-10 relevance and setting prefiltered = relevance < 5. The Ollama box is a not-always-on gaming PC, so if it is unreachable the stage exits cleanly without burning retries; a poison posting is retried at most 3 times then left for the digest.\n\nParse salary | jobsearch-parse-salary.py parses a $-anchored comp range from each posting body (deterministic regex, no LLM), stores annualized salary_min/max + salary_currency + salary_period (hourly x 2080), and marks salary_parsed so each posting is processed once. Backfills unparsed postings and picks up new ones. CO Equal-Pay ranges make this high-yield.\n\nParse deadline | jobsearch-parse-deadline.py parses an application close date from the posting body into deadline_at (phrase-anchored, deterministic, no LLM; never guesses), for the digest deadline-nag. Idempotent via deadline_parsed.\n\nScore (Claude) | jobsearch-score-fit.py scores relevance >= 5 unscored postings (default model claude-opus-4-8, structured JSON) into fit_scores + current_score. A per-posting scoring error is logged and skipped, never failing the run; it bumps scoring_attempts and after 3 attempts (matching extraction) the posting is dropped from scoring with a \"giving up\" WARN, so a poison posting is not retried forever. Claude scoring routes through the LiteLLM gateway on the per-consumer jobsearch virtual key ([private detail] step 6b); the credit gate is unchanged.\n\nGhost sweep | jobsearch-application.py --auto-ghost (Phase 3 lifecycle upkeep) flips applied/screening applications silent for 40 days to ghosted (reversible - a later transition overwrites it). DB-only, no Claude. Fails soft if the lifecycle schema (migration 008) is not applied yet, so it never tracebacks on a not-yet-migrated DB.\n\nCost control\n\nThe fail-closed credit gate sums the month's llm_spend against\nmonthly_budget_usd (Vault) and denies scoring when the budget is reached or\nunreadable, re-checked before every posting. Every call records its cost and is capped by\nmax_tokens, so spend is bounded structurally. Raising the cap is a Vault edit,\nnot a code change.\n\nPrereqs: Vault secrets [private detail] and [private detail] (API key + monthly_budget_usd); reachability to the Ollama host [private detail]:11434; the jobsearch-agent image.\n\nSource: jobsearch/Jenkinsfile-enrich (built on standardPipeline) | Runbook: docs/pipelines/jobsearch-enrich.md | Managed in git - edit the file, not this box.",
-      "builds": [
-        {
-          "number": 126,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792676520767,
-          "duration_ms": 75565,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 125,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792590120767,
-          "duration_ms": 95963,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 124,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792503720767,
-          "duration_ms": 102422,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 123,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792417320767,
-          "duration_ms": 75954,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 122,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792330920767,
-          "duration_ms": 141502,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 121,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792244520767,
-          "duration_ms": 97451,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 120,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792158120767,
-          "duration_ms": 88951,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 119,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792071720767,
-          "duration_ms": 65728,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 118,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791985320767,
-          "duration_ms": 102792,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 117,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791898920767,
-          "duration_ms": 108472,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 116,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791812520767,
-          "duration_ms": 123284,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 115,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791726120767,
-          "duration_ms": 143403,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 114,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791639720767,
-          "duration_ms": 126191,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 113,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791553320767,
-          "duration_ms": 109850,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 112,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791466920767,
-          "duration_ms": 140425,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 111,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791380520767,
-          "duration_ms": 132533,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 110,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791294120767,
-          "duration_ms": 112724,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 109,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791207720767,
-          "duration_ms": 172305,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 108,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791121320767,
-          "duration_ms": 112191,
-          "estimated_duration_ms": 91317
-        },
-        {
-          "number": 107,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791034920767,
-          "duration_ms": 106687,
-          "estimated_duration_ms": 91317
-        }
-      ]
-    },
-    {
       "id": "job-267d294ad2fe2618846a5755ed3bb39d",
       "name": "provision",
       "running": 0,
@@ -861,7 +491,7 @@
       ],
       "display_name": "[VM] Provision Linux",
       "catalog_name": "Provision Linux",
-      "description": "[VM] Provision Linux\n\nSelf-service, approval-gated creation of a fully network-configured, monitored, self-documenting\nRocky Linux VM. The operator supplies a name, role, and flavor; the pipeline allocates an IP from\nNetBox, picks a Proxmox node by live capacity, builds the VM with Terraform from a\nshared cloud image, registers it in Zabbix with a per-host PSK, configures the OS with\nAnsible, enrolls Wazuh, applies current security patches, verifies PBS backup coverage,\ncreates DNS records, and commits a host manifest to git. It exists\nso Linux VM creation is one repeatable workflow instead of a dozen manual steps, and so a re-run\nagainst an existing host is a safe reconcile rather than an accidental rebuild.\n\nSchedule: On demand (Build with Parameters). Agent: provisioner pod for the full workflow, including DNS registration over WinRM to the DC.\n\nWhat it does (stage by stage)\n\nStage | What it does, and why\n\nValidate input | Trims and regex-checks VM_NAME, computes memory in MB. Fails fast before touching infrastructure so a bad name never becomes a workspace/manifest key.\n\nCheckout | checkout scm - brings in Terraform, scripts, playbooks, and (critically) any existing host_vars/<name>.yml manifest on main, which drives replay mode below.\n\nAllocate IP from NetBox | netbox-allocate-ip.py <ROLE> <name> (token from Vault [private detail] reserves the next free address in the role's prefix; the bare IP yields a collision-free VM ID (octet3×1000+octet4) and the gateway. NetBox is the IPAM source of truth.\n\nSelect Node | Replay-aware ([private detail]): if a manifest with a recorded spec.node already exists, that node is reused. If the first run created the VM but failed before writing its manifest, the live Proxmox node resolved before IP allocation is reused instead. Both paths skip pick-node, preventing an accidental destroy+recreate. Only a genuinely fresh VM runs pick-node.py <MEMORY_MB>.\n\nTerraform Plan | Selects an existing per-VM workspace or records that this build created a new one against the Postgres backend; then plans the VM. It greps the plan for forces replacement/must be replaced and sets PLAN_REPLACES so the approval can red-flag a destructive plan.\n\nApproval | HTML email to [private detail] and a manual gate. On a normal plan the button is Apply; on a forced-replacement plan the subject/banner turn red \"DESTRUCTIVE\" and the button becomes DESTROY & RECREATE so an existing host is never silently replaced. The gate has a 60-minute timeout: a fresh build releases its new IP on abort, while a resolved existing VM retains its reservation.\n\nTerraform Apply | Applies the approved plan, runs clear-tags.py, and sets VM_CREATED=true - the flag that switches later failures to roll-forward (IP retained) rather than cleanup.\n\nRegister Zabbix | zabbix-register-host.py creates the host and a unique PSK stored at Vault [private detail]<host>, generated before configure so the agent comes up already trusted.\n\nConfigure (Ansible) | Waits for SSH, then configure-host.yml applies baseline, firewall, NTP, Zabbix, Alloy, automatic patching, and Wazuh. Zabbix PSK and Wazuh enrollment credentials come from Vault.\n\nConfigure CI runner (when CONFIG_PROFILE=ci-runner) | Runs configure-ci-runner.yml to install Docker + the gitea-runner and register it (token from [private detail] Runs after the base configure so the baseline is already in place; base provisions skip it.\n\nInitial security patch | Installs current Red Hat security updates, including approved first-boot kernel work, reboots when required, and requires no reboot to remain pending.\n\nOperational readiness | Fails closed unless hardening and management services pass, the Wazuh API reports the agent active in linux-servers, and an enabled Proxmox backup job covers the VM on pbs.\n\nDNS Register (provisioner to DC over WinRM) | playbooks/register-dns.yml uses the dedicated Vault DNS credential to create the [private detail] A record and attempt the reverse PTR, reporting a missing reverse zone as an explicit skip ([private detail]). It also creates a [private detail] A record when PUBLISH_DNS is set. No static Windows Jenkins agent is required.\n\nWrite host manifest | Records patch, Wazuh, backup, and compliance policy in inventory/host_vars/<name>.yml, validates it, proves the scheduled patch job can render the host, then opens a jenkins-bot record PR and blocks until it is durably merged.\n\nAbort/failure cleanup: before VM creation, the job releases an IP allocated for a fresh build and deletes only a Terraform workspace that the same build created. A live VM resolved during replay keeps its existing IP on every abort/failure path. Workspace cleanup selects default first and never uses -force, so Terraform refuses deletion if a partial apply left managed resources.\n\nParameters\n\nParam | Meaning, default, consequence\n\nVM_NAME | Hostname, no domain. Regex-validated. Becomes the Terraform workspace and manifest filename - re-using an existing name enters replay mode against that host.\n\nROLE | infra/control/ci → [private detail]10.x, kubernetes → .20, identity → .30, clients → .40. Chooses the VLAN/prefix NetBox allocates from.\n\nCORES | 1 / 2 / 4 / 6 / 8 vCPU. Recorded in the manifest flavor.\n\nMEMORY_GB | 1 / 2 / 4 / 6 / 8 / 12 GB. Converted to MB and used by pick-node for capacity fit.\n\nDISK_GB | OS/root disk in GB ([private detail]); base-profile default 20; CONFIG_PROFILE=ci-runner requires at least 100 (choose 100, 160 or 200). The capacity check runs after checkout and before any allocation. Passed to terraform as disk_size_gb; cloud-init growpart grows the root partition + xfs to fill it on first boot. Recorded in the manifest flavor.\n\nCONFIG_PROFILE | base (default) = firewall/ntp/zabbix only; ci-runner additionally installs Docker + a Gitea Actions runner ([private detail]). Gates the conditional runner stage.\n\nPUBLISH_DNS | Default false. When true, also creates a public [private detail] A record in addition to the always-created [private detail] one.\n\nFailure & rollback\n\npost success: emails \"VM Provisioned\" to [private detail].\npost failure: if the VM was not created (VM_CREATED != true), the reserved\nNetBox IP is released (netbox-release-ip.py; [private detail] finding 2: a failed release logs a WARN and marks the build UNSTABLE, no longer silently swallowed) and the mail says nothing was\ncreated. If the VM was created, the IP is retained and the mail tells the operator to\nre-run the same VM_NAME to roll forward - releasing the IP would orphan a live VM.\n\nNote: Re-running for an existing host enters replay mode (node pinned from the manifest, plan should show 0 to destroy). A plan containing forced replacement gets a red DESTROY & RECREATE approval banner - read it; approving deletes and rebuilds the VM.\n\nDev guardrail (ADR-0018): on the dev controller (CONTROLLER_ENV=dev) Terraform Apply is skipped (plan-only); set APPLY_ON_DEV=true to apply for real. Prod applies as normal.\n\nSource: jenkins/Jenkinsfile-provision | Runbook: docs/pipelines/provision.md | Managed in git - edit the file, not this box.",
+      "description": "[VM] Provision Linux\n\nSelf-service, approval-gated creation of a fully network-configured, monitored, self-documenting\nRocky Linux VM. The operator supplies a name, role, and flavor; the pipeline allocates an IP from\nNetBox, picks a Proxmox node by live capacity, builds the VM with Terraform from a\nshared cloud image, registers it in Zabbix with a per-host PSK, configures the OS with\nAnsible, enrolls Wazuh, applies current security patches, verifies PBS backup coverage,\ncreates DNS records, and commits a host manifest to git. It exists\nso Linux VM creation is one repeatable workflow instead of a dozen manual steps, and so a re-run\nagainst an existing host is a safe reconcile rather than an accidental rebuild.\n\nSchedule: On demand (Build with Parameters). Agent: provisioner pod for the full workflow, including DNS registration over WinRM to the DC.\n\nWhat it does (stage by stage)\n\nStage | What it does, and why\n\nValidate input | Trims and regex-checks VM_NAME, computes memory in MB. Fails fast before touching infrastructure so a bad name never becomes a workspace/manifest key.\n\nCheckout | checkout scm - brings in Terraform, scripts, playbooks, and (critically) any existing host_vars/<name>.yml manifest on main, which drives replay mode below.\n\nAllocate IP from NetBox | netbox-allocate-ip.py <ROLE> <name> (token from Vault [private detail] reserves the next free address in the role's prefix; the bare IP yields a collision-free VM ID (octet3\u00c3\u20141000+octet4) and the gateway. NetBox is the IPAM source of truth.\n\nSelect Node | Replay-aware ([private detail]): if a manifest with a recorded spec.node already exists, that node is reused. If the first run created the VM but failed before writing its manifest, the live Proxmox node resolved before IP allocation is reused instead. Both paths skip pick-node, preventing an accidental destroy+recreate. Only a genuinely fresh VM runs pick-node.py <MEMORY_MB>.\n\nTerraform Plan | Selects an existing per-VM workspace or records that this build created a new one against the Postgres backend; then plans the VM. It greps the plan for forces replacement/must be replaced and sets PLAN_REPLACES so the approval can red-flag a destructive plan.\n\nApproval | HTML email to [private detail] and a manual gate. On a normal plan the button is Apply; on a forced-replacement plan the subject/banner turn red \"DESTRUCTIVE\" and the button becomes DESTROY & RECREATE so an existing host is never silently replaced. The gate has a 60-minute timeout: a fresh build releases its new IP on abort, while a resolved existing VM retains its reservation.\n\nTerraform Apply | Applies the approved plan, runs clear-tags.py, and sets VM_CREATED=true - the flag that switches later failures to roll-forward (IP retained) rather than cleanup.\n\nRegister Zabbix | zabbix-register-host.py creates the host and a unique PSK stored at Vault [private detail]<host>, generated before configure so the agent comes up already trusted.\n\nConfigure (Ansible) | Waits for SSH, then configure-host.yml applies baseline, firewall, NTP, Zabbix, Alloy, automatic patching, and Wazuh. Zabbix PSK and Wazuh enrollment credentials come from Vault.\n\nConfigure CI runner (when CONFIG_PROFILE=ci-runner) | Runs configure-ci-runner.yml to install Docker + the gitea-runner and register it (token from [private detail] Runs after the base configure so the baseline is already in place; base provisions skip it.\n\nInitial security patch | Installs current Red Hat security updates, including approved first-boot kernel work, reboots when required, and requires no reboot to remain pending.\n\nOperational readiness | Fails closed unless hardening and management services pass, the Wazuh API reports the agent active in linux-servers, and an enabled Proxmox backup job covers the VM on pbs.\n\nDNS Register (provisioner to DC over WinRM) | playbooks/register-dns.yml uses the dedicated Vault DNS credential to create the [private detail] A record and attempt the reverse PTR, reporting a missing reverse zone as an explicit skip ([private detail]). It also creates a [private detail] A record when PUBLISH_DNS is set. No static Windows Jenkins agent is required.\n\nWrite host manifest | Records patch, Wazuh, backup, and compliance policy in inventory/host_vars/<name>.yml, validates it, proves the scheduled patch job can render the host, then opens a jenkins-bot record PR and blocks until it is durably merged.\n\nAbort/failure cleanup: before VM creation, the job releases an IP allocated for a fresh build and deletes only a Terraform workspace that the same build created. A live VM resolved during replay keeps its existing IP on every abort/failure path. Workspace cleanup selects default first and never uses -force, so Terraform refuses deletion if a partial apply left managed resources.\n\nParameters\n\nParam | Meaning, default, consequence\n\nVM_NAME | Hostname, no domain. Regex-validated. Becomes the Terraform workspace and manifest filename - re-using an existing name enters replay mode against that host.\n\nROLE | infra/control/ci \u00e2\u2020\u2019 [private detail]10.x, kubernetes \u00e2\u2020\u2019 .20, identity \u00e2\u2020\u2019 .30, clients \u00e2\u2020\u2019 .40. Chooses the VLAN/prefix NetBox allocates from.\n\nCORES | 1 / 2 / 4 / 6 / 8 vCPU. Recorded in the manifest flavor.\n\nMEMORY_GB | 1 / 2 / 4 / 6 / 8 / 12 GB. Converted to MB and used by pick-node for capacity fit.\n\nDISK_GB | OS/root disk in GB ([private detail]); base-profile default 20; CONFIG_PROFILE=ci-runner requires at least 100 (choose 100, 160 or 200). The capacity check runs after checkout and before any allocation. Passed to terraform as disk_size_gb; cloud-init growpart grows the root partition + xfs to fill it on first boot. Recorded in the manifest flavor.\n\nCONFIG_PROFILE | base (default) = firewall/ntp/zabbix only; ci-runner additionally installs Docker + a Gitea Actions runner ([private detail]). Gates the conditional runner stage.\n\nPUBLISH_DNS | Default false. When true, also creates a public [private detail] A record in addition to the always-created [private detail] one.\n\nFailure & rollback\n\npost success: emails \"VM Provisioned\" to [private detail].\npost failure: if the VM was not created (VM_CREATED != true), the reserved\nNetBox IP is released (netbox-release-ip.py; [private detail] finding 2: a failed release logs a WARN and marks the build UNSTABLE, no longer silently swallowed) and the mail says nothing was\ncreated. If the VM was created, the IP is retained and the mail tells the operator to\nre-run the same VM_NAME to roll forward - releasing the IP would orphan a live VM.\n\nNote: Re-running for an existing host enters replay mode (node pinned from the manifest, plan should show 0 to destroy). A plan containing forced replacement gets a red DESTROY & RECREATE approval banner - read it; approving deletes and rebuilds the VM.\n\nDev guardrail (ADR-0018): on the dev controller (CONTROLLER_ENV=dev) Terraform Apply is skipped (plan-only); set APPLY_ON_DEV=true to apply for real. Prod applies as normal.\n\nSource: jenkins/Jenkinsfile-provision | Runbook: docs/pipelines/provision.md | Managed in git - edit the file, not this box.",
       "builds": [
         {
           "number": 27,
@@ -1136,7 +766,7 @@
       ],
       "display_name": "[VM] Build Windows Templates",
       "catalog_name": "Build Windows templates",
-      "description": "[VM] Build Windows Templates\n\nWeekly Packer rebuild of the Windows Server templates that the Windows provision pipeline clones\nfrom. The hard problem it solves: a broken golden image would break every new VM, so the\njob never touches the live template in place. Instead it uses a stage → build → verify\n→ promote pattern - it builds into a non-live \"staging\" VMID with a neutral tag, and\nthe live os-* tag only moves to the new image after the build succeeds and is\nverified. A failed OS keeps serving its previous template, so provisioning is never down.\n[private detail] (pack G): the two OSes now build as a declarative matrix, one pod each,\nconcurrently, instead of one after the other.\n\nSchedule: Weekly, Tuesdays ~13:00 (cron('H 13 * * 2')). Also runnable on demand. Before each OS, a backup-collision guard reads Proxmox's live backup schedule and refuses a start when any enabled vzdump falls inside the six-hour pipeline horizon; it also refuses while any backup task is already running. This covers the daily jobs without hard-coded timezone assumptions and follows future schedule changes automatically. Agent: Checkout and the summary email run on one Kubernetes pod; each OS is its own matrix cell with its OWN fresh pod on the packer-agent image, so both build at the same time - safe because each OS's Proxmox VMIDs are a disjoint pair (never the same VMID or lock). Vault AppRole injected into every pod from the jenkins-vault-approle secret. Options: 6-hour pipeline timeout (backstop), a per-build 150-minute timeout so one OS's overrun cannot starve the other cell ([private detail]), disableConcurrentBuilds (blocks two RUNS of this job, not the two cells within one run), keep 20 builds.\n\nWhat it does (per OS: 2022-rdp, 2025)\n\nStep | What it does, and why\n\nStage | promote-template.py stage/stagetag <os> pick the non-live VMID of the pair and a neutral staging tag. Building to the non-live slot is what keeps the live image untouched during the build.\n\nBuild | VMID_OVERRIDE=<staging> TAGS_OVERRIDE='<stagetag>' ./build-template.sh vars/<os>.pkrvars.hcl. The build script self-authenticates to Vault via the pod's AppRole and pulls Proxmox creds; its return code is captured.\n\nVerify (parallel, [private detail]) | Two independent, dissimilar checks run as parallel branches - neither waits on the other. scan: promote-template.py verify <staging> asks the live Proxmox API whether the staging VMID is actually a template now (a build can exit 0 yet not have produced a valid image). offline tests: scripts/tests/test_promote_template_cleanup.py, a pure-Python, no-network regression check that the promotion tooling itself has not broken.\n\nPromote / Cleanup | On build success AND both verify branches passing: promote-template.py promote swaps the tags (old live → previous, staging → live). On any failure: the live tag is left untouched and promote-template.py cleanup destroys the failed staging VM so next week's slot is clean.\n\nAll Proxmox/Packer logic lives in scripts/promote-template.py and\npacker/build-template.sh (both runnable standalone); the Jenkinsfile only orchestrates\nthe matrix ([private detail]: one pod per OS, built concurrently, replacing the old sequential\nfor-loop) and emails the summary. There is no approval gate - it is scheduled and never touches the\nlive template except on success.\n\nParameters\n\nNone. The OS list (2022-rdp, 2025) is fixed in the pipeline.\n\nFailure & result reporting\n\nA single post always block sets the build FAILURE if nothing succeeded,\nUNSTABLE if partial, green only if all OSes built, and emails a per-OS HTML result table\n(green/red per OS) to [private detail]. Rollback is implicit and per-OS: on\nfailure the live tag never moves and the failed staging VM is auto-destroyed.\n\nTimeout diagnostics: packer output goes to a per-build log on the agent\n(/tmp/packer-build-<vmid>.log). On a build failure the script dumps the last ~40 lines\nto the console; and if the build is interrupted (a stage/pipeline timeout or abort, where the\nscript is killed before it can), the stage's catch dumps that tail into the console - so a\n\"Timeout has been exceeded\" email links a log that shows where packer stalled (ISO boot, WinRM\nwait, or a provisioner) - and destroys the hung staging VM so it does not idle until next week.\nNo automatic retry: a timed-out build never promotes (containment is by design).\n\nNote: Provisioning clones whatever tag is promoted, so a bad promote would propagate to every new VM - the verify gate exists precisely to prevent that. Green does not guarantee all-success: watch for UNSTABLE builds, which mean one OS failed and is still serving its previous template.\n\nDev guardrail (ADR-0018): this job has no plan/apply split, so on the dev controller (CONTROLLER_ENV=dev) the whole rebuild is skipped rather than degraded to plan-only. Every OS is reported SKIPPED, the build stays green, and no summary email is sent. Set APPLY_ON_DEV=true to build on dev for real. Prod rebuilds as normal.\n\nSource: jenkins/Jenkinsfile-build-templates | Runbook: docs/pipelines/build-templates.md | Managed in git - edit the file, not this box.",
+      "description": "[VM] Build Windows Templates\n\nWeekly Packer rebuild of the Windows Server templates that the Windows provision pipeline clones\nfrom. The hard problem it solves: a broken golden image would break every new VM, so the\njob never touches the live template in place. Instead it uses a stage \u00e2\u2020\u2019 build \u00e2\u2020\u2019 verify\n\u00e2\u2020\u2019 promote pattern - it builds into a non-live \"staging\" VMID with a neutral tag, and\nthe live os-* tag only moves to the new image after the build succeeds and is\nverified. A failed OS keeps serving its previous template, so provisioning is never down.\n[private detail] (pack G): the two OSes now build as a declarative matrix, one pod each,\nconcurrently, instead of one after the other.\n\nSchedule: Weekly, Tuesdays ~13:00 (cron('H 13 * * 2')). Also runnable on demand. Before each OS, a backup-collision guard reads Proxmox's live backup schedule and refuses a start when any enabled vzdump falls inside the six-hour pipeline horizon; it also refuses while any backup task is already running. This covers the daily jobs without hard-coded timezone assumptions and follows future schedule changes automatically. Agent: Checkout and the summary email run on one Kubernetes pod; each OS is its own matrix cell with its OWN fresh pod on the packer-agent image, so both build at the same time - safe because each OS's Proxmox VMIDs are a disjoint pair (never the same VMID or lock). Vault AppRole injected into every pod from the jenkins-vault-approle secret. Options: 6-hour pipeline timeout (backstop), a per-build 150-minute timeout so one OS's overrun cannot starve the other cell ([private detail]), disableConcurrentBuilds (blocks two RUNS of this job, not the two cells within one run), keep 20 builds.\n\nWhat it does (per OS: 2022-rdp, 2025)\n\nStep | What it does, and why\n\nStage | promote-template.py stage/stagetag <os> pick the non-live VMID of the pair and a neutral staging tag. Building to the non-live slot is what keeps the live image untouched during the build.\n\nBuild | VMID_OVERRIDE=<staging> TAGS_OVERRIDE='<stagetag>' ./build-template.sh vars/<os>.pkrvars.hcl. The build script self-authenticates to Vault via the pod's AppRole and pulls Proxmox creds; its return code is captured.\n\nVerify (parallel, [private detail]) | Two independent, dissimilar checks run as parallel branches - neither waits on the other. scan: promote-template.py verify <staging> asks the live Proxmox API whether the staging VMID is actually a template now (a build can exit 0 yet not have produced a valid image). offline tests: scripts/tests/test_promote_template_cleanup.py, a pure-Python, no-network regression check that the promotion tooling itself has not broken.\n\nPromote / Cleanup | On build success AND both verify branches passing: promote-template.py promote swaps the tags (old live \u00e2\u2020\u2019 previous, staging \u00e2\u2020\u2019 live). On any failure: the live tag is left untouched and promote-template.py cleanup destroys the failed staging VM so next week's slot is clean.\n\nAll Proxmox/Packer logic lives in scripts/promote-template.py and\npacker/build-template.sh (both runnable standalone); the Jenkinsfile only orchestrates\nthe matrix ([private detail]: one pod per OS, built concurrently, replacing the old sequential\nfor-loop) and emails the summary. There is no approval gate - it is scheduled and never touches the\nlive template except on success.\n\nParameters\n\nNone. The OS list (2022-rdp, 2025) is fixed in the pipeline.\n\nFailure & result reporting\n\nA single post always block sets the build FAILURE if nothing succeeded,\nUNSTABLE if partial, green only if all OSes built, and emails a per-OS HTML result table\n(green/red per OS) to [private detail]. Rollback is implicit and per-OS: on\nfailure the live tag never moves and the failed staging VM is auto-destroyed.\n\nTimeout diagnostics: packer output goes to a per-build log on the agent\n(/tmp/packer-build-<vmid>.log). On a build failure the script dumps the last ~40 lines\nto the console; and if the build is interrupted (a stage/pipeline timeout or abort, where the\nscript is killed before it can), the stage's catch dumps that tail into the console - so a\n\"Timeout has been exceeded\" email links a log that shows where packer stalled (ISO boot, WinRM\nwait, or a provisioner) - and destroys the hung staging VM so it does not idle until next week.\nNo automatic retry: a timed-out build never promotes (containment is by design).\n\nNote: Provisioning clones whatever tag is promoted, so a bad promote would propagate to every new VM - the verify gate exists precisely to prevent that. Green does not guarantee all-success: watch for UNSTABLE builds, which mean one OS failed and is still serving its previous template.\n\nDev guardrail (ADR-0018): this job has no plan/apply split, so on the dev controller (CONTROLLER_ENV=dev) the whole rebuild is skipped rather than degraded to plan-only. Every OS is reported SKIPPED, the build stays green, and no summary email is sent. Set APPLY_ON_DEV=true to build on dev for real. Prod rebuilds as normal.\n\nSource: jenkins/Jenkinsfile-build-templates | Runbook: docs/pipelines/build-templates.md | Managed in git - edit the file, not this box.",
       "builds": [
         {
           "number": 32,
@@ -1346,191 +976,6 @@
           "timestamp_ms": 1790511420774,
           "duration_ms": 877266,
           "estimated_duration_ms": 1215128
-        }
-      ]
-    },
-    {
-      "id": "job-349cab1c47ce9774fb8001fc15efdb62",
-      "name": "jobsearch-digest",
-      "running": 0,
-      "queued": false,
-      "disabled": false,
-      "running_since_ms": null,
-      "last_result": "SUCCESS",
-      "last_finished_ms": 1792610951657,
-      "last_duration_ms": 10886,
-      "last_success_ms": 1792610951657,
-      "last_failure_ms": null,
-      "health_score": 100,
-      "last_completed_number": 104,
-      "last_success_number": 104,
-      "last_failure_number": null,
-      "views": [
-        "Jobsearch"
-      ],
-      "display_name": "[Jobsearch] Digest",
-      "catalog_name": "Jobsearch digest",
-      "description": "[Jobsearch] Digest\n\nDaily email step of the Job Search Intelligence Platform (backlog 44). Renders an HTML digest\nof the top matches scored above threshold in the last day (plus mailbox items needing manual\nfiling) and mails it to [private detail]. Each match links to its Gitea posting\nfile; the footer links to the Grafana dashboard.\n\nSchedule: Daily, ~13:00 (cron('H 13 * * *')), after enrich. Agent: jobsearch. On standardPipeline, notifyOn: 'failure'.\n\nWhat it does\n\nStage | What it does, and why\n\nSend digest | jobsearch-send-digest.py queries postings scored >= threshold (default 60) in the last 24h with their latest gap notes, a deadline-nag section (open high-fit postings due in the next 7 days, soonest-first), a scorer-calibration section (Phase 3: outcome rate by fit-score band per prompt_ver, n≥5 floor, never pooled; hidden until data exists), plus recent Unknown (mailbox) items, renders templates/digest.html.j2, and sends it via smtplib STARTTLS with the Date + Message-ID headers amavis requires. A jobsearch-local sender, not the shared email library. Preview: Build with Parameters, DRY_RUN=true, renders digest-preview.html as a build artifact without sending.\n\nNotification model\n\nThe sender is quiet by default - no matches and no manual items means no mail - so the\ndigest's arrival is the daily success heartbeat. notifyOn: 'failure'\ntherefore fires only when the job itself breaks (DB, Vault, or mail unreachable). A day with\nmatches but no email is the signal to check this job.\n\nPrereqs: Vault secrets [private detail] and [private detail] (username, password, smtp_host, smtp_port, from); mail submission reach ([private detail]:587). Links are env-overridable (JOBSEARCH_GITEA_FILE_BASE, JOBSEARCH_DASHBOARD_URL).\n\nSource: jobsearch/Jenkinsfile-digest (built on standardPipeline) | Runbook: docs/pipelines/jobsearch-digest.md | Managed in git - edit the file, not this box.",
-      "builds": [
-        {
-          "number": 104,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792610940771,
-          "duration_ms": 10886,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 103,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792524540807,
-          "duration_ms": 14845,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 102,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792438140771,
-          "duration_ms": 10880,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 101,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792351740772,
-          "duration_ms": 10799,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 100,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792265340771,
-          "duration_ms": 10284,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 99,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792178940771,
-          "duration_ms": 10916,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 98,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792092540770,
-          "duration_ms": 10576,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 97,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792006140771,
-          "duration_ms": 12291,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 96,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791919740770,
-          "duration_ms": 12496,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 95,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791833340771,
-          "duration_ms": 11612,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 94,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791746940772,
-          "duration_ms": 11180,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 93,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791660540771,
-          "duration_ms": 10711,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 92,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791574140770,
-          "duration_ms": 10600,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 91,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791487740770,
-          "duration_ms": 10775,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 90,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791401340771,
-          "duration_ms": 11294,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 89,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791314940770,
-          "duration_ms": 13530,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 88,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791228540771,
-          "duration_ms": 14548,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 87,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791142140787,
-          "duration_ms": 15026,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 86,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791055740771,
-          "duration_ms": 10135,
-          "estimated_duration_ms": 12204
-        },
-        {
-          "number": 85,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1790969340772,
-          "duration_ms": 11834,
-          "estimated_duration_ms": 12204
         }
       ]
     },
@@ -2767,7 +2212,7 @@
       "views": [],
       "display_name": "[CityAmble] Android release AAB",
       "catalog_name": null,
-      "description": "[CityAmble] Android release AAB\n\nManually builds and verifies a signed Android App Bundle for the CityAmble Play upload. Requires a clean checkout whose commit equals fetched protected origin/main, even when the checkout wrapper leaves branch metadata blank. Runs on the dedicated Android build agent and reads the upload key only from Vault through the narrowly scoped cityamble-android-signing-ro credential.\n\nArtifact: cityamble-app-release-<build>-<commit>.aab plus SHA-256 checksum. The AAB is signed with the upload key and is suitable for Play Console upload; Play App Signing signs the distributed APKs after upload.\n\nSecret handling: key material is written only to a mode-700 temporary directory outside the workspace, removed when the Gradle step exits, and never archived. The job explicitly uses Vault KV v2. The Vault AppRole must have read access only to [private detail]\n\nTrigger: manual only. Never run against pull requests or untrusted branches. Build access should be limited to release maintainers because the signed bundle can be uploaded to Play.\n\nSource: jenkins/Jenkinsfile-cityamble-app-release-aab ÃÂ· Runbook: docs/pipelines/cityamble-app-release-aab.md",
+      "description": "[CityAmble] Android release AAB\n\nManually builds and verifies a signed Android App Bundle for the CityAmble Play upload. Requires a clean checkout whose commit equals fetched protected origin/main, even when the checkout wrapper leaves branch metadata blank. Runs on the dedicated Android build agent and reads the upload key only from Vault through the narrowly scoped cityamble-android-signing-ro credential.\n\nArtifact: cityamble-app-release-<build>-<commit>.aab plus SHA-256 checksum. The AAB is signed with the upload key and is suitable for Play Console upload; Play App Signing signs the distributed APKs after upload.\n\nSecret handling: key material is written only to a mode-700 temporary directory outside the workspace, removed when the Gradle step exits, and never archived. The job explicitly uses Vault KV v2. The Vault AppRole must have read access only to [private detail]\n\nTrigger: manual only. Never run against pull requests or untrusted branches. Build access should be limited to release maintainers because the signed bundle can be uploaded to Play.\n\nSource: jenkins/Jenkinsfile-cityamble-app-release-aab \u00c3\u0192\u00c2\u201a\u00c3\u201a\u00c2\u00b7 Runbook: docs/pipelines/cityamble-app-release-aab.md",
       "builds": [
         {
           "number": 2,
@@ -3363,7 +2808,7 @@
       ],
       "display_name": "[VM] Provision Windows",
       "catalog_name": "Provision Windows",
-      "description": "AutomationLab - Self-Service Windows VM Provisioning\n\nParameterised, self-service pipeline that provisions a fully network-configured, monitored,\ndomain-joined Windows Server VM on the Proxmox cluster. The operator picks the\nWindows Server version (2022 or 2025), CPU/RAM, storage class, OS disk size, an\noptional second data disk, and optional tools/features. The pipeline resolves the right\ntemplate by tag, allocates an IP from NetBox, selects a hypervisor by live\nresource availability, clones the template, gates the apply behind a human\napproval, configures the host with Ansible over WinRM/HTTPS, registers it in\nZabbix, joins it to Active Directory, enforces Duo MFA on RDP logins,\ncreates its DNS records, and commits a host manifest to git so a re-run against\nthe same host is a safe reconcile (node reused, no destroy) rather than a rebuild.\n\nTemplates (resolved by tag, not hardcoded ID)\n\nTemplates are tagged in Proxmox and resolved at runtime, so a rebuilt template can take any\nfree VM ID - no renumbering, no Terraform edits. Provisioned VMs do not keep\ninherited template tags: the pipeline clears them post-apply via the Proxmox API\n(clear-tags.py), so only real templates carry\nwin-template/os-*. Templates ship with a 24 GB OS\ndisk; the pipeline expands to the selected size on every build.\n\nOS | Proxmox tags | Current VMID / node\n\nWindows Server 2022 | win-template, os-2022 | 892 / pve2\n\nWindows Server 2025 | win-template, os-2025 | 9025 / proxmox\n\nWhat it does (stage by stage)\n\nValidate input - NetBIOS-safe VM_NAME (≤15 chars),\nrejects any expected parameter that arrives empty (ROLE,\nCORES, MEMORY_GB, TEMPLATE_OS, STORAGE,\nDISK_GB, DATA_DISK_GB) or that carries an\nERROR_LOADING_* Active Choices fallback sentinel, computes memory in MB, and\nvalidates disk sizes against storage capacity (NVMe ≤ 400 GB/disk, NFS ≤\n2000 GB).\n\nCheckout - checkout scm; brings in Terraform, scripts,\nplaybooks, and any existing host_vars/<name>.yml manifest on main\n(which drives replay mode below).\n\nAllocate IP from NetBox - reserves the next free address in the role's\nprefix; the bare IP yields a collision-free Proxmox VM ID and the gateway.\n\nSelect Node - ranks online nodes by free memory, runs a disk pre-flight\nsized to the requested disk. Replay-aware ([private detail]): if a manifest with a\nrecorded node already exists, that node is reused and node ranking is skipped, so a\nre-run against an existing host never makes Terraform plan a destroy+recreate.\n\nGenerate local-admin password - AppRole login to Vault, per-host\nAdministrator password stored at [private detail]<host>.\n\nResolve Template - resolve-template.py os-<TEMPLATE_OS>\nreturns the tagged template's VMID and node.\n\nTerraform Plan - per-VM workspace, is_windows=true, with the\nresolved template id/node passed in.\n\nApproval - HTML e-mail to [private detail] with VM\ndetails and a deep link; manual Apply / Abort gate with a 60-minute timeout ([private detail]; no response aborts and rolls forward, IP released). If the plan forces a\nreplacement of an existing host ([private detail]), the subject and banner turn red\nDESTRUCTIVE and the button becomes DESTROY & RECREATE -\nso a re-run can never silently rebuild a live VM.\n\nTerraform Apply - full-clones the resolved template to the chosen node,\napplies the cloud-init drive (static IP, gateway, DNS), and boots; then clears the\nclone-inherited template tags via the Proxmox API.\n\nRegister Zabbix - per-host PSK, Zabbix host against the Windows group and\ntemplate.\n\nWait for WinRM - polls 5986 until the first-boot LocalScript has stood up\nthe listener and set the bootstrap password.\n\nExpand OS disk (when DISK_GB > 24 -\neffectively always, since the smallest selection is 40 and templates are 24 GB)\n- grows the OS disk via the Proxmox API (no-op if already at target); the guest\nextend happens in Ansible.\n\nMove disk to NVMe (when STORAGE=NVMe) -\nonline migration to node-local-lvm, transparent to the guest.\n\nAdd data disk (when DATA_DISK_GB ≠ None)\n- attaches a new disk on the OS disk's storage; guest init/format in Ansible.\n\nConfigure (Ansible) - rotate password → expand C: → rename +\ndomain-join (Servers OU) → Zabbix agent → time → firewall →\nDuo MFA (credential provider, RDP-only prompt, fail-open when offline, keys\nfrom Vault) → tools → features → data disk. All secrets from Vault.\n\nDNS Register (windows agent) -\nRegister-DnsRecord.ps1 creates the [private detail] A record\non the DC, then the reverse PTR only if the subnet's /24 reverse zone exists\n(queried, not assumed); it reports A and PTR separately and skips the PTR with an\nexplicit message when the zone is missing ([private detail] - no more silent \"A + PTR\"\nhiding a WIN32 9715). Plus [private detail] when PUBLISH_DNS is set.\n\nWrite host manifest - last stage: reaching it means the whole provision\nsucceeded. write-host-manifest.py then gitCommitPush opens a\njenkins-bot PR for inventory/host_vars/<name>.yml (flavor, template OS,\nnode, tools/features) and blocks until it is durably merged. Provision does not report\nsuccess until the manifest is automatically merged on main ([private detail]).\n\nNotify / Cleanup - e-mails success; on failure, conditionally releases the\nNetBox IP (retained once the VM exists, so a re-run rolls forward); a failed release logs a WARN and marks the build UNSTABLE ([private detail] finding 2, no longer || true).\n\nParameters\n\nParameter | Description\n\nVM_NAME | Hostname (no domain). Max 15 chars (NetBIOS). Becomes the computer name and Terraform workspace name.\n\nROLE | VLAN/prefix the IP is drawn from (infra/control/ci → .10, kubernetes → .20, identity → .30, clients → .40).\n\nCORES | vCPU count - 4 / 6 / 8.\n\nMEMORY_GB | RAM in GB - 4 / 6 / 8 / 10 / 12.\n\nTEMPLATE_OS | Windows Server version - 2022 or 2025 (resolves the tagged template).\n\nSTORAGE | NFS (shared) or NVMe (node-local, faster).\n\nDISK_GB | OS disk size (reactive: NVMe ≤ 400, NFS ≤ 2000). Templates are 24 GB, so every selection (40 minimum) triggers an expand.\n\nDATA_DISK_GB | Optional second data disk (reactive, same caps). None = no second disk.\n\nPUBLISH_DNS | Also create a [private detail] record. Default false.\n\nTOOLS | Multi-select: user tools via Chocolatey.\n\nFEATURES | Multi-select: Windows roles/features, install-only.\n\nAll parameters are defined in the Jenkinsfile via properties([parameters([...])]).\nDISK_GB/DATA_DISK_GB are reactive (Active Choices) and narrow their\noptions based on STORAGE. New params appear in the form after the first run\nregisters them. Because this is properties() and not a declarative\nparameters {} block, a non-UI trigger can leave a parameter unset, so\nValidate input fails fast on an empty one instead of defaulting.\n\nDisk handling\n\nOS disk grows cleanly - both templates are laid out with C: as the last\npartition (WinRE inside C:), so resize + Resize-Partition just works.\nTemplates are 24 GB, so the expand stage fires on every build.\n\nSecond disk - attached on the OS disk's storage, initialised by Ansible,\nlands on the next free letter (usually E:, since D: is the cloud-init CD-ROM).\n\nCapacity guard - NVMe capped at 400 GB/disk, NFS at 2000 GB, enforced in\nboth the dropdowns and the Validate stage.\n\nMFA (Duo)\n\nEvery provisioned VM gets the Duo Windows Logon credential provider via the\nduo-winlogon role: silent exe install, RDP-only prompting (Proxmox\nconsole logins are never blocked), fail-open when Duo is unreachable, install\nverified by checking the credential provider DLL. Integration keys live in Vault at\n[private detail] Access is scoped to the lab-admins Duo group.\n\nBootstrap, hostname & password rotation\n\nThe template ships a bootstrap Administrator password and a cloudbase-init LocalScript that,\non first boot, sets the password, stands up WinRM-HTTPS, and opens the firewall. The first\nAnsible role rotates the password to a per-host Vault value. Because Proxmox's configdrive2\ncarries no hostname, the computer is renamed by Ansible before the domain join. DNS\nrecords are created authoritatively on a domain-joined windows agent. On\ndecommission, the per-host local-admin password is retained in Vault so a VM restored\nfrom PBS backup remains loginable.\n\nRuns on\n\nThe provisioner Kubernetes pod agent (ephemeral; Ansible Windows collections\ninstalled at runtime). DNS stage on a windows agent. Builds from\nmain (Gitea admin/automationlab,\njenkins/Jenkinsfile-provision-windows).\n\nDev guardrail (ADR-0018): on the dev controller (CONTROLLER_ENV=dev) Terraform Apply is skipped (plan-only); set APPLY_ON_DEV=true to provision for real. Prod provisions as normal.\n\nOperator runbook: docs/pipelines/provision-windows.md.\nFull architecture and prerequisites:\nautomationlab/docs/provisioning/provisioning-pipeline-windows.md.",
+      "description": "AutomationLab - Self-Service Windows VM Provisioning\n\nParameterised, self-service pipeline that provisions a fully network-configured, monitored,\ndomain-joined Windows Server VM on the Proxmox cluster. The operator picks the\nWindows Server version (2022 or 2025), CPU/RAM, storage class, OS disk size, an\noptional second data disk, and optional tools/features. The pipeline resolves the right\ntemplate by tag, allocates an IP from NetBox, selects a hypervisor by live\nresource availability, clones the template, gates the apply behind a human\napproval, configures the host with Ansible over WinRM/HTTPS, registers it in\nZabbix, joins it to Active Directory, enforces Duo MFA on RDP logins,\ncreates its DNS records, and commits a host manifest to git so a re-run against\nthe same host is a safe reconcile (node reused, no destroy) rather than a rebuild.\n\nTemplates (resolved by tag, not hardcoded ID)\n\nTemplates are tagged in Proxmox and resolved at runtime, so a rebuilt template can take any\nfree VM ID - no renumbering, no Terraform edits. Provisioned VMs do not keep\ninherited template tags: the pipeline clears them post-apply via the Proxmox API\n(clear-tags.py), so only real templates carry\nwin-template/os-*. Templates ship with a 24 GB OS\ndisk; the pipeline expands to the selected size on every build.\n\nOS | Proxmox tags | Current VMID / node\n\nWindows Server 2022 | win-template, os-2022 | 892 / pve2\n\nWindows Server 2025 | win-template, os-2025 | 9025 / proxmox\n\nWhat it does (stage by stage)\n\nValidate input - NetBIOS-safe VM_NAME (\u00e2\u2030\u00a415 chars),\nrejects any expected parameter that arrives empty (ROLE,\nCORES, MEMORY_GB, TEMPLATE_OS, STORAGE,\nDISK_GB, DATA_DISK_GB) or that carries an\nERROR_LOADING_* Active Choices fallback sentinel, computes memory in MB, and\nvalidates disk sizes against storage capacity (NVMe \u00e2\u2030\u00a4 400 GB/disk, NFS \u00e2\u2030\u00a4\n2000 GB).\n\nCheckout - checkout scm; brings in Terraform, scripts,\nplaybooks, and any existing host_vars/<name>.yml manifest on main\n(which drives replay mode below).\n\nAllocate IP from NetBox - reserves the next free address in the role's\nprefix; the bare IP yields a collision-free Proxmox VM ID and the gateway.\n\nSelect Node - ranks online nodes by free memory, runs a disk pre-flight\nsized to the requested disk. Replay-aware ([private detail]): if a manifest with a\nrecorded node already exists, that node is reused and node ranking is skipped, so a\nre-run against an existing host never makes Terraform plan a destroy+recreate.\n\nGenerate local-admin password - AppRole login to Vault, per-host\nAdministrator password stored at [private detail]<host>.\n\nResolve Template - resolve-template.py os-<TEMPLATE_OS>\nreturns the tagged template's VMID and node.\n\nTerraform Plan - per-VM workspace, is_windows=true, with the\nresolved template id/node passed in.\n\nApproval - HTML e-mail to [private detail] with VM\ndetails and a deep link; manual Apply / Abort gate with a 60-minute timeout ([private detail]; no response aborts and rolls forward, IP released). If the plan forces a\nreplacement of an existing host ([private detail]), the subject and banner turn red\nDESTRUCTIVE and the button becomes DESTROY & RECREATE -\nso a re-run can never silently rebuild a live VM.\n\nTerraform Apply - full-clones the resolved template to the chosen node,\napplies the cloud-init drive (static IP, gateway, DNS), and boots; then clears the\nclone-inherited template tags via the Proxmox API.\n\nRegister Zabbix - per-host PSK, Zabbix host against the Windows group and\ntemplate.\n\nWait for WinRM - polls 5986 until the first-boot LocalScript has stood up\nthe listener and set the bootstrap password.\n\nExpand OS disk (when DISK_GB > 24 -\neffectively always, since the smallest selection is 40 and templates are 24 GB)\n- grows the OS disk via the Proxmox API (no-op if already at target); the guest\nextend happens in Ansible.\n\nMove disk to NVMe (when STORAGE=NVMe) -\nonline migration to node-local-lvm, transparent to the guest.\n\nAdd data disk (when DATA_DISK_GB \u00e2\u2030\u00a0 None)\n- attaches a new disk on the OS disk's storage; guest init/format in Ansible.\n\nConfigure (Ansible) - rotate password \u00e2\u2020\u2019 expand C: \u00e2\u2020\u2019 rename +\ndomain-join (Servers OU) \u00e2\u2020\u2019 Zabbix agent \u00e2\u2020\u2019 time \u00e2\u2020\u2019 firewall \u00e2\u2020\u2019\nDuo MFA (credential provider, RDP-only prompt, fail-open when offline, keys\nfrom Vault) \u00e2\u2020\u2019 tools \u00e2\u2020\u2019 features \u00e2\u2020\u2019 data disk. All secrets from Vault.\n\nDNS Register (windows agent) -\nRegister-DnsRecord.ps1 creates the [private detail] A record\non the DC, then the reverse PTR only if the subnet's /24 reverse zone exists\n(queried, not assumed); it reports A and PTR separately and skips the PTR with an\nexplicit message when the zone is missing ([private detail] - no more silent \"A + PTR\"\nhiding a WIN32 9715). Plus [private detail] when PUBLISH_DNS is set.\n\nWrite host manifest - last stage: reaching it means the whole provision\nsucceeded. write-host-manifest.py then gitCommitPush opens a\njenkins-bot PR for inventory/host_vars/<name>.yml (flavor, template OS,\nnode, tools/features) and blocks until it is durably merged. Provision does not report\nsuccess until the manifest is automatically merged on main ([private detail]).\n\nNotify / Cleanup - e-mails success; on failure, conditionally releases the\nNetBox IP (retained once the VM exists, so a re-run rolls forward); a failed release logs a WARN and marks the build UNSTABLE ([private detail] finding 2, no longer || true).\n\nParameters\n\nParameter | Description\n\nVM_NAME | Hostname (no domain). Max 15 chars (NetBIOS). Becomes the computer name and Terraform workspace name.\n\nROLE | VLAN/prefix the IP is drawn from (infra/control/ci \u00e2\u2020\u2019 .10, kubernetes \u00e2\u2020\u2019 .20, identity \u00e2\u2020\u2019 .30, clients \u00e2\u2020\u2019 .40).\n\nCORES | vCPU count - 4 / 6 / 8.\n\nMEMORY_GB | RAM in GB - 4 / 6 / 8 / 10 / 12.\n\nTEMPLATE_OS | Windows Server version - 2022 or 2025 (resolves the tagged template).\n\nSTORAGE | NFS (shared) or NVMe (node-local, faster).\n\nDISK_GB | OS disk size (reactive: NVMe \u00e2\u2030\u00a4 400, NFS \u00e2\u2030\u00a4 2000). Templates are 24 GB, so every selection (40 minimum) triggers an expand.\n\nDATA_DISK_GB | Optional second data disk (reactive, same caps). None = no second disk.\n\nPUBLISH_DNS | Also create a [private detail] record. Default false.\n\nTOOLS | Multi-select: user tools via Chocolatey.\n\nFEATURES | Multi-select: Windows roles/features, install-only.\n\nAll parameters are defined in the Jenkinsfile via properties([parameters([...])]).\nDISK_GB/DATA_DISK_GB are reactive (Active Choices) and narrow their\noptions based on STORAGE. New params appear in the form after the first run\nregisters them. Because this is properties() and not a declarative\nparameters {} block, a non-UI trigger can leave a parameter unset, so\nValidate input fails fast on an empty one instead of defaulting.\n\nDisk handling\n\nOS disk grows cleanly - both templates are laid out with C: as the last\npartition (WinRE inside C:), so resize + Resize-Partition just works.\nTemplates are 24 GB, so the expand stage fires on every build.\n\nSecond disk - attached on the OS disk's storage, initialised by Ansible,\nlands on the next free letter (usually E:, since D: is the cloud-init CD-ROM).\n\nCapacity guard - NVMe capped at 400 GB/disk, NFS at 2000 GB, enforced in\nboth the dropdowns and the Validate stage.\n\nMFA (Duo)\n\nEvery provisioned VM gets the Duo Windows Logon credential provider via the\nduo-winlogon role: silent exe install, RDP-only prompting (Proxmox\nconsole logins are never blocked), fail-open when Duo is unreachable, install\nverified by checking the credential provider DLL. Integration keys live in Vault at\n[private detail] Access is scoped to the lab-admins Duo group.\n\nBootstrap, hostname & password rotation\n\nThe template ships a bootstrap Administrator password and a cloudbase-init LocalScript that,\non first boot, sets the password, stands up WinRM-HTTPS, and opens the firewall. The first\nAnsible role rotates the password to a per-host Vault value. Because Proxmox's configdrive2\ncarries no hostname, the computer is renamed by Ansible before the domain join. DNS\nrecords are created authoritatively on a domain-joined windows agent. On\ndecommission, the per-host local-admin password is retained in Vault so a VM restored\nfrom PBS backup remains loginable.\n\nRuns on\n\nThe provisioner Kubernetes pod agent (ephemeral; Ansible Windows collections\ninstalled at runtime). DNS stage on a windows agent. Builds from\nmain (Gitea admin/automationlab,\njenkins/Jenkinsfile-provision-windows).\n\nDev guardrail (ADR-0018): on the dev controller (CONTROLLER_ENV=dev) Terraform Apply is skipped (plan-only); set APPLY_ON_DEV=true to provision for real. Prod provisions as normal.\n\nOperator runbook: docs/pipelines/provision-windows.md.\nFull architecture and prerequisites:\nautomationlab/docs/provisioning/provisioning-pipeline-windows.md.",
       "builds": [
         {
           "number": 123,
@@ -5230,248 +4675,6 @@
       ]
     },
     {
-      "id": "job-99ec578acda742fa6543818d4cb39ea6",
-      "name": "jobsearch-db-backup",
-      "running": 0,
-      "queued": false,
-      "disabled": false,
-      "running_since_ms": null,
-      "last_result": "SUCCESS",
-      "last_finished_ms": 1792657579249,
-      "last_duration_ms": 18482,
-      "last_success_ms": 1792657579249,
-      "last_failure_ms": null,
-      "health_score": 100,
-      "last_completed_number": 100,
-      "last_success_number": 100,
-      "last_failure_number": null,
-      "views": [
-        "Jobsearch"
-      ],
-      "display_name": "[Jobsearch] DB Backup",
-      "catalog_name": "Back up application databases",
-      "description": "[Jobsearch] DB Backup\n\nNightly pg_dump of both the jobsearch and selfheal\ndatabases on the in-cluster Postgres, gzipped and pushed to the Synology NAS with ~14-day\nretention. A Phase 1 deliverable (backlog 44) that also closes the pre-existing gap that the\nself-heal DB was never backed up - which is why it covers selfheal too, not\njust jobsearch.\n\nSchedule: Nightly, ~02:00 (cron('H 2 * * *')). Agent: jobsearch (image carries postgresql-client + smbclient). On standardPipeline, notifyOn: 'failure'.\n\nWhat it does\n\nStage | What it does, and why\n\nBackup databases | jobsearch-db-backup.py runs pg_dump | gzip for each DB to <db>-YYYYMMDD-HHMMSS.sql.gz, uploads over SMB to the NAS, then prunes remote dumps older than 14 days (by the date in the filename; only files matching the dump pattern are ever deleted). The Postgres password uses PGPASSWORD and the SMB password a mode-600 auth file, so neither reaches argv.\n\nNotification model\n\nnotifyOn: 'failure' is the entire point: a silent backup failure is exactly\nthe gap this job exists to close, so any dump, upload, or prune error pages loudly rather than\nbeing buried. Do not soften this to a report-inside-an-email model.\n\nPrereqs: Vault secrets [private detail] [private detail] and [private detail] (host, share, path, username, password, optional domain); the destination folder pre-created on the share; SMB (445) reach from the agent. Populate [private detail] and confirm one --dry-run before enabling the schedule.\n\nSource: jobsearch/Jenkinsfile-db-backup (built on standardPipeline) | Runbook: docs/pipelines/jobsearch-db-backup.md | Managed in git - edit the file, not this box.",
-      "builds": [
-        {
-          "number": 100,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792657560767,
-          "duration_ms": 18482,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 99,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792571160766,
-          "duration_ms": 19156,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 98,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792484760767,
-          "duration_ms": 18066,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 97,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792398360767,
-          "duration_ms": 18309,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 96,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792311960767,
-          "duration_ms": 18368,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 95,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792225560771,
-          "duration_ms": 17492,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 94,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792139160767,
-          "duration_ms": 18293,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 93,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792052760768,
-          "duration_ms": 19736,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 92,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791966360766,
-          "duration_ms": 18989,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 91,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791879960767,
-          "duration_ms": 19255,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 90,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791793560767,
-          "duration_ms": 17390,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 89,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791707160767,
-          "duration_ms": 18908,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 88,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791620760767,
-          "duration_ms": 16560,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 87,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791534360771,
-          "duration_ms": 17361,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 86,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791447960772,
-          "duration_ms": 17715,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 85,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791361560767,
-          "duration_ms": 18302,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 84,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791275160767,
-          "duration_ms": 18532,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 83,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791188760767,
-          "duration_ms": 20467,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 82,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791102360767,
-          "duration_ms": 27826,
-          "estimated_duration_ms": 18568
-        },
-        {
-          "number": 81,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791015960767,
-          "duration_ms": 14752,
-          "estimated_duration_ms": 18568
-        }
-      ]
-    },
-    {
-      "id": "job-9cd4e7139ebb33a675e551f0ba329c3d",
-      "name": "app-restore-jobsearch",
-      "running": 0,
-      "queued": false,
-      "disabled": false,
-      "running_since_ms": null,
-      "last_result": "SUCCESS",
-      "last_finished_ms": 1792408994764,
-      "last_duration_ms": 13993,
-      "last_success_ms": 1792408994764,
-      "last_failure_ms": null,
-      "health_score": 100,
-      "last_completed_number": 12,
-      "last_success_number": 12,
-      "last_failure_number": null,
-      "views": [
-        "DR"
-      ],
-      "display_name": "[DR] Jobsearch Application Restore",
-      "catalog_name": "Jobsearch application restore",
-      "description": "[DR] Jobsearch Application Restore\n\nEach Monday this job fetches the newest real jobsearch-*.sql.gz backup from the NAS, restores\nit into a throwaway PostgreSQL server on the ephemeral Jenkins agent, and proves the restored application\ndata works. It complements the VM-level dr-restore job: that job proves a guest boots; this\none proves an application datastore restores with its expected schema and usable data.\n\nCheck | Evidence\n\nBackup selection | Strictly selects the latest completed jobsearch dump, never a selfheal/studyguide dump or partial upload.\n\nIsolation | Starts a fresh local PostgreSQL data directory with no TCP listener. The only scratch database is jobsearch_restore_test; production is never a target.\n\nRestore | psql -v ON_ERROR_STOP=1 makes a corrupt or truncated dump red at the first SQL error.\n\nApplication assertions | Migration head 018, core tables, canary read, sane postings row band, and a fit-score foreign-key orphan check.\n\nEvidence + teardown | Archives structured JSON and Prometheus exposition, stops the scratch server on every outcome, and fails if teardown fails.\n\nTrigger: H 5 * * 1 (weekly Monday,\nafter the nightly DB backup). Agent: jobsearch. Failures mail through\nstandardPipeline notifyOn: 'failure'. The Jenkins exporter publishes\napp_restore_success, duration, and last-success time; Prometheus alerts on a failed, stale,\nor missing proof and Pyrra tracks the 28-day restore-success budget.\n\nControlled break:\nCONTROLLED_BREAK=true replaces only the temporary fetched copy with invalid gzip bytes. The\nNAS backup is unchanged. The attended acceptance build must turn red, retain teardown evidence, and exercise\nthe same alert/mail path the scheduled job uses. The stored and scheduled default is false.\n\nPrerequisites: rebuild the\njobsearch-agent image so it contains PostgreSQL server binaries; keep the existing Vault\n[private detail] read grant and SMB reach. No database credential or new Jenkins plugin is\nrequired.",
-      "builds": [
-        {
-          "number": 12,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1792408980771,
-          "duration_ms": 13993,
-          "estimated_duration_ms": 19235
-        },
-        {
-          "number": 11,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791804180771,
-          "duration_ms": 19379,
-          "estimated_duration_ms": 19235
-        },
-        {
-          "number": 10,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1791199380771,
-          "duration_ms": 24332,
-          "estimated_duration_ms": 19235
-        },
-        {
-          "number": 9,
-          "building": false,
-          "result": "SUCCESS",
-          "timestamp_ms": 1790594580773,
-          "duration_ms": 23648,
-          "estimated_duration_ms": 19235
-        }
-      ]
-    },
-    {
       "id": "job-9defc288b530230f26a0c9869d6d12d5",
       "name": "wazuh-agent-windows",
       "running": 0,
@@ -7079,7 +6282,7 @@
       ],
       "display_name": "[IAM] Provision User",
       "catalog_name": "Provision User",
-      "description": "[IAM] Provision User\n\nEnd-to-end onboarding of a staff user across on-prem AD and Entra, driven by a role\ndefinition so an operator supplies only identity fields and the correct OU, file-share groups,\nmail distribution lists, cloud groups, and app tiles are provisioned consistently. It solves the\n\"new hire gets the wrong access because someone clicked through AD by hand\" problem: the department\nmaps to a LabRole YAML that is the single source of truth for what that person gets.\nEvery step is idempotent, so re-running reconciles an existing user to their role.\n\nSchedule: On demand. Agent: agent none - each stage pins its own (windows for AD, provisioner for Vault/Entra). The temp password crosses the Windows/Linux boundary only as a single-use Vault wrapped token, never as plaintext.\n\nWhat it does (stage by stage)\n\nStage | What it does, and why\n\nValidate SAM available (windows) | Validates the SAM format and checks AD. If the SAM already exists inside the managed Users OU it proceeds as an idempotent reconcile; if it exists elsewhere in AD it aborts - preventing collisions with unmanaged accounts.\n\nPassword → Vault + wrap (provisioner) | Generates a 24-char password, stores it at Vault [private detail]<SAM>, then re-reads it with a 15-minute single-use wrapped token passed forward. The plaintext never touches the Windows agent or the build log.\n\nLoad role (provisioner) | Parses iam/roles/<role>.yaml into flat env vars (OU, on-prem FS groups, mail DLs, Entra groups, app assignments). Centralizing YAML parsing here keeps the scripts taking simple arguments; the role YAML is the one source of truth for access.\n\nAD user (windows) | Unwraps the token (which dies on use) to recover the password, then New-LabUser.ps1 creates or reconciles the AD account (DisplayName/UPN/mail/OU/Title/Dept, H: home drive on NASty, change-at-logon), sets the manager, and add-only reconciles the FS share groups and DL mail groups. On an existing user it never moves OU or resets the password.\n\nEntra (provisioner) | entra-provision.py (app-only Graph creds from Vault [private detail] waits for AD Connect to sync the user into Entra (polls up to ~40 min, hard-fails if it never appears), then idempotently adds cloud groups and enterprise-app assignments so the My Apps tiles appear.\n\nParameters\n\nParam | Meaning, default, consequence\n\nSAM | sAMAccountName (e.g. jsmith), ^[a-z0-9.-]{2,20}$. Drives the UPN, account name, and temp-password path.\n\nGIVEN_NAME / SURNAME | Set AD GivenName / Surname / DisplayName / CN.\n\nDEPARTMENT | Service Desk / SysAdmin / Platform / NetOps. Maps to the LabRole YAML (service-desk/sysadmin/platform/netops) - this one choice determines OU, FS groups, mail DLs, Entra groups, and app tiles.\n\nTITLE | Cascade dropdown filtered by DEPARTMENT; written to AD Title. Shows \"select department first\" until a department is chosen.\n\nMANAGER_SEARCH / MANAGER | Type ≥2 chars to filter a live LDAP lookup (disabled accounts excluded), then pick. Sets AD Manager; a placeholder selection = no manager.\n\nFailure & behavior\n\nOnly a post success block, which echoes how to retrieve the temp password\n(vault kv get [private detail]<SAM>) for the manager, noting change-at-logon\nis enforced. No failure notification and no rollback: a partial run (e.g. AD created but the\nEntra sync timed out) leaves the AD account in place; recovery is to re-run, since every step is\nidempotent. There is no approval gate.\n\nNote: Idempotent - re-running reconciles an existing user to their role, but it only ADDS groups (never removes stale ones; that is deprovision's job) and never moves OU or resets the password. AD-mastered groups must be in the role's onPremGroups, not entraGroups (Graph returns 400 otherwise). The Entra stage can block up to ~40 minutes waiting for AD Connect; the wrapped token is single-use with a 15-min TTL, so a stalled/retried AD stage forces a restart from the wrap stage.\n\nSource: iam/Jenkinsfile-provision-user | Managed in git - edit the file, not this box.",
+      "description": "[IAM] Provision User\n\nEnd-to-end onboarding of a staff user across on-prem AD and Entra, driven by a role\ndefinition so an operator supplies only identity fields and the correct OU, file-share groups,\nmail distribution lists, cloud groups, and app tiles are provisioned consistently. It solves the\n\"new hire gets the wrong access because someone clicked through AD by hand\" problem: the department\nmaps to a LabRole YAML that is the single source of truth for what that person gets.\nEvery step is idempotent, so re-running reconciles an existing user to their role.\n\nSchedule: On demand. Agent: agent none - each stage pins its own (windows for AD, provisioner for Vault/Entra). The temp password crosses the Windows/Linux boundary only as a single-use Vault wrapped token, never as plaintext.\n\nWhat it does (stage by stage)\n\nStage | What it does, and why\n\nValidate SAM available (windows) | Validates the SAM format and checks AD. If the SAM already exists inside the managed Users OU it proceeds as an idempotent reconcile; if it exists elsewhere in AD it aborts - preventing collisions with unmanaged accounts.\n\nPassword \u00e2\u2020\u2019 Vault + wrap (provisioner) | Generates a 24-char password, stores it at Vault [private detail]<SAM>, then re-reads it with a 15-minute single-use wrapped token passed forward. The plaintext never touches the Windows agent or the build log.\n\nLoad role (provisioner) | Parses iam/roles/<role>.yaml into flat env vars (OU, on-prem FS groups, mail DLs, Entra groups, app assignments). Centralizing YAML parsing here keeps the scripts taking simple arguments; the role YAML is the one source of truth for access.\n\nAD user (windows) | Unwraps the token (which dies on use) to recover the password, then New-LabUser.ps1 creates or reconciles the AD account (DisplayName/UPN/mail/OU/Title/Dept, H: home drive on NASty, change-at-logon), sets the manager, and add-only reconciles the FS share groups and DL mail groups. On an existing user it never moves OU or resets the password.\n\nEntra (provisioner) | entra-provision.py (app-only Graph creds from Vault [private detail] waits for AD Connect to sync the user into Entra (polls up to ~40 min, hard-fails if it never appears), then idempotently adds cloud groups and enterprise-app assignments so the My Apps tiles appear.\n\nParameters\n\nParam | Meaning, default, consequence\n\nSAM | sAMAccountName (e.g. jsmith), ^[a-z0-9.-]{2,20}$. Drives the UPN, account name, and temp-password path.\n\nGIVEN_NAME / SURNAME | Set AD GivenName / Surname / DisplayName / CN.\n\nDEPARTMENT | Service Desk / SysAdmin / Platform / NetOps. Maps to the LabRole YAML (service-desk/sysadmin/platform/netops) - this one choice determines OU, FS groups, mail DLs, Entra groups, and app tiles.\n\nTITLE | Cascade dropdown filtered by DEPARTMENT; written to AD Title. Shows \"select department first\" until a department is chosen.\n\nMANAGER_SEARCH / MANAGER | Type \u00e2\u2030\u00a52 chars to filter a live LDAP lookup (disabled accounts excluded), then pick. Sets AD Manager; a placeholder selection = no manager.\n\nFailure & behavior\n\nOnly a post success block, which echoes how to retrieve the temp password\n(vault kv get [private detail]<SAM>) for the manager, noting change-at-logon\nis enforced. No failure notification and no rollback: a partial run (e.g. AD created but the\nEntra sync timed out) leaves the AD account in place; recovery is to re-run, since every step is\nidempotent. There is no approval gate.\n\nNote: Idempotent - re-running reconciles an existing user to their role, but it only ADDS groups (never removes stale ones; that is deprovision's job) and never moves OU or resets the password. AD-mastered groups must be in the role's onPremGroups, not entraGroups (Graph returns 400 otherwise). The Entra stage can block up to ~40 minutes waiting for AD Connect; the wrapped token is single-use with a 15-min TTL, so a stalled/retried AD stage forces a restart from the wrap stage.\n\nSource: iam/Jenkinsfile-provision-user | Managed in git - edit the file, not this box.",
       "builds": [
         {
           "number": 35,
@@ -8723,7 +7926,7 @@
       ],
       "display_name": "[Security] Estate image scan",
       "catalog_name": "Container image scan",
-      "description": "Estate image scan (weekly)\n\nDiscovery-driven vulnerability scan of the container images actually\nrunning across the estate, not just the ones we build. Enumerates running images from the K3s API (all\nnamespaces) plus docker ps on the standalone Docker hosts, dedupes, Trivy-scans each, and emails a\nby-severity report; a second stage LLM-triages the CRITICAL findings via the item-103 engine. Report-only.\n[private detail] (Leg 1). Runbook: docs/pipelines/estate-image-scan.md.\n\nStage | What it does\n\nScan the estate's running images | kubectl get pods -A -o json → ansible docker_hosts ... docker ps --format json --tree → estate-scan/scripts/estate_image_scan.py: discover → normalize + dedupe running images → Trivy-scan each unique image → aggregate findings by severity → render JSON + Markdown + the backup-digest-style HTML email → land run coverage in security_scan_runs → archive + email. Also writes estate-critical.json (a merged, raw-Trivy-shaped report of just the CRITICALs) for the triage stage. Image metadata is untrusted data: escaped for the report, no execution path.\n\nTriage CRITICAL findings ([private detail]) | security/scripts/scan-triage.py LLM-triages the CRITICALs (Ollama qwen2.5:7b, direct, keyless) into exploitable-vs-noise verdicts → archives triage-summary.md + triage.json. Scanner output is treated as untrusted DATA in a delimited block; verdicts are annotations only, no execution path.\n\nFile ai-triage issues ([private detail]) | security/scripts/file-ai-triage-issues.py files/reopens one Gitea ai-triage issue per exploitable finding in triage.json ([private detail] [private detail] via withLabVault - no new secret). First automated caller of the item-103 reconciler, feeding the item-98 GPU-decision labeled sample. No --close-resolved (this scan covers only running images, not the full repo).\n\nFile fixable findings ([private detail]) | Fixable, non-ignored CRITICAL findings are de-duplicated against the committed register and existing backlog. New findings open one ai/findings-vuln-* HOLD: PR for human review. The job never merges or writes main directly, and emails the filing digest.\n\nSchedule H 4 * * 1 (weekly, Monday). The emailed report is the success signal. Fail-closed: a private image Trivy cannot pull, or Trivy missing entirely, is reported UNSCANNED (never silently clean) and marks the build UNSTABLE; the report is still emailed. A failed Docker-host inventory is named and lands INCOMPLETE; a reachable idle host is valid zero-image evidence. Triage is also fail-closed: a finding is downgraded to noise only on a valid noise verdict, and Ollama being down leaves every finding REAL with a TRIAGE-UNAVAILABLE banner (exit 0 by design, so the GPU box is never a CI dependency). Report-only: no remediation, no cluster change.\n\nPrereqs: the provisioner-agent image ships kubectl + trivy (pinned, [private detail]); K3s discovery uses the estate-scan-pod-reader ClusterRole (bound to jenkins/jenkins-dr-restore); the docker-host leg SSHes as ansible with the lab provisioning key (Vault [private detail] no new secret). Full guided apply: docs/pipelines/estate-image-scan.md.\n\nSource: jenkins/Jenkinsfile-estate-image-scan | Managed in git - edit the file, not this box.",
+      "description": "Estate image scan (weekly)\n\nDiscovery-driven vulnerability scan of the container images actually\nrunning across the estate, not just the ones we build. Enumerates running images from the K3s API (all\nnamespaces) plus docker ps on the standalone Docker hosts, dedupes, Trivy-scans each, and emails a\nby-severity report; a second stage LLM-triages the CRITICAL findings via the item-103 engine. Report-only.\n[private detail] (Leg 1). Runbook: docs/pipelines/estate-image-scan.md.\n\nStage | What it does\n\nScan the estate's running images | kubectl get pods -A -o json \u00e2\u2020\u2019 ansible docker_hosts ... docker ps --format json --tree \u00e2\u2020\u2019 estate-scan/scripts/estate_image_scan.py: discover \u00e2\u2020\u2019 normalize + dedupe running images \u00e2\u2020\u2019 Trivy-scan each unique image \u00e2\u2020\u2019 aggregate findings by severity \u00e2\u2020\u2019 render JSON + Markdown + the backup-digest-style HTML email \u00e2\u2020\u2019 land run coverage in security_scan_runs \u00e2\u2020\u2019 archive + email. Also writes estate-critical.json (a merged, raw-Trivy-shaped report of just the CRITICALs) for the triage stage. Image metadata is untrusted data: escaped for the report, no execution path.\n\nTriage CRITICAL findings ([private detail]) | security/scripts/scan-triage.py LLM-triages the CRITICALs (Ollama qwen2.5:7b, direct, keyless) into exploitable-vs-noise verdicts \u00e2\u2020\u2019 archives triage-summary.md + triage.json. Scanner output is treated as untrusted DATA in a delimited block; verdicts are annotations only, no execution path.\n\nFile ai-triage issues ([private detail]) | security/scripts/file-ai-triage-issues.py files/reopens one Gitea ai-triage issue per exploitable finding in triage.json ([private detail] [private detail] via withLabVault - no new secret). First automated caller of the item-103 reconciler, feeding the item-98 GPU-decision labeled sample. No --close-resolved (this scan covers only running images, not the full repo).\n\nFile fixable findings ([private detail]) | Fixable, non-ignored CRITICAL findings are de-duplicated against the committed register and existing backlog. New findings open one ai/findings-vuln-* HOLD: PR for human review. The job never merges or writes main directly, and emails the filing digest.\n\nSchedule H 4 * * 1 (weekly, Monday). The emailed report is the success signal. Fail-closed: a private image Trivy cannot pull, or Trivy missing entirely, is reported UNSCANNED (never silently clean) and marks the build UNSTABLE; the report is still emailed. A failed Docker-host inventory is named and lands INCOMPLETE; a reachable idle host is valid zero-image evidence. Triage is also fail-closed: a finding is downgraded to noise only on a valid noise verdict, and Ollama being down leaves every finding REAL with a TRIAGE-UNAVAILABLE banner (exit 0 by design, so the GPU box is never a CI dependency). Report-only: no remediation, no cluster change.\n\nPrereqs: the provisioner-agent image ships kubectl + trivy (pinned, [private detail]); K3s discovery uses the estate-scan-pod-reader ClusterRole (bound to jenkins/jenkins-dr-restore); the docker-host leg SSHes as ansible with the lab provisioning key (Vault [private detail] no new secret). Full guided apply: docs/pipelines/estate-image-scan.md.\n\nSource: jenkins/Jenkinsfile-estate-image-scan | Managed in git - edit the file, not this box.",
       "builds": [
         {
           "number": 26,
@@ -9392,7 +8595,7 @@
       ],
       "display_name": "[Security] IaC-findings landing",
       "catalog_name": "Import IaC findings",
-      "description": "IaC-findings landing (daily)\n\nLands the trivy-iac CI scan output into the\nsecurity-scan Postgres store - the integration point the #349 vulnerability dashboard reads.\nThe trivy-iac PR workflow runs on a CI runner with no Vault/DB reach, so it only uploads a JSON artifact;\nthis job runs on the provisioner agent (which has Vault + Postgres), fetches that artifact, and lands it.\n[private detail]. Runbook: docs/pipelines/land-iac-findings.md.\n\nStage | What it does\n\nLand IaC scan findings | security-scan/scripts/fetch-iac-reports.py pulls the newest non-expired trivy-iac-reports artifact via the Gitea Actions API (token [private detail] → security-scan/scripts/land-iac-findings.py upserts the HIGH/CRITICAL misconfigs into iac_scan_findings ([private detail] AppRole env), deduped on a stable key, --scan-ref = the CI run head sha for provenance. No PR-runner change.\n\nSchedule H 5 * * * (daily). Fail-loud: no catchError - a failed artifact fetch or store write fails the build and pages via labNotify; a store that silently stops updating is the anti-pattern this job prevents. Cadence: daily keeps last_seen fresh and picks up a new IaC PR within 24h; per-PR was rejected (CI runner lacks Vault/DB + noise); weekly too coarse.\n\nPrereqs: the security-scan store is bootstrapped ([private detail], docs/ci-cd/iac-scan-findings-store.md); the provisioner ships python3 + hvac + psycopg2 and the AppRole env; the Gitea Actions artifacts API is reachable (a re-scan fallback is in the runbook if not). Full guided apply: docs/pipelines/land-iac-findings.md.\n\nSource: jenkins/Jenkinsfile-land-iac-findings | Managed in git - edit the file, not this box.",
+      "description": "IaC-findings landing (daily)\n\nLands the trivy-iac CI scan output into the\nsecurity-scan Postgres store - the integration point the #349 vulnerability dashboard reads.\nThe trivy-iac PR workflow runs on a CI runner with no Vault/DB reach, so it only uploads a JSON artifact;\nthis job runs on the provisioner agent (which has Vault + Postgres), fetches that artifact, and lands it.\n[private detail]. Runbook: docs/pipelines/land-iac-findings.md.\n\nStage | What it does\n\nLand IaC scan findings | security-scan/scripts/fetch-iac-reports.py pulls the newest non-expired trivy-iac-reports artifact via the Gitea Actions API (token [private detail] \u00e2\u2020\u2019 security-scan/scripts/land-iac-findings.py upserts the HIGH/CRITICAL misconfigs into iac_scan_findings ([private detail] AppRole env), deduped on a stable key, --scan-ref = the CI run head sha for provenance. No PR-runner change.\n\nSchedule H 5 * * * (daily). Fail-loud: no catchError - a failed artifact fetch or store write fails the build and pages via labNotify; a store that silently stops updating is the anti-pattern this job prevents. Cadence: daily keeps last_seen fresh and picks up a new IaC PR within 24h; per-PR was rejected (CI runner lacks Vault/DB + noise); weekly too coarse.\n\nPrereqs: the security-scan store is bootstrapped ([private detail], docs/ci-cd/iac-scan-findings-store.md); the provisioner ships python3 + hvac + psycopg2 and the AppRole env; the Gitea Actions artifacts API is reachable (a re-scan fallback is in the runbook if not). Full guided apply: docs/pipelines/land-iac-findings.md.\n\nSource: jenkins/Jenkinsfile-land-iac-findings | Managed in git - edit the file, not this box.",
       "builds": [
         {
           "number": 54,
